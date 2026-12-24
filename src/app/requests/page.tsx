@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Copy, Share2 } from "lucide-react";
 import { toast } from "sonner";
+import { buildWhatsAppShareUrl } from "@/lib/blood";
 import {
   AlertBox,
   BloodGroupTile,
@@ -251,6 +252,54 @@ export default function RequestsPage() {
             Donor details stay private. A confirmed visit does not mean blood is
             available.
           </SafetyBox>
+
+          {isPublished && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  const shareUrl = `${window.location.origin}/share/${encodeURIComponent(
+                    selectedRequest.code
+                  )}`;
+                  const waUrl = buildWhatsAppShareUrl({
+                    code: selectedRequest.code,
+                    bloodGroup: formatBloodGroup(selectedRequest.blood_group),
+                    component: selectedRequest.component,
+                    units: selectedRequest.units,
+                    hospitalName:
+                      selectedRequest.hospitals?.name ??
+                      selectedRequest.hospital_id,
+                    area: selectedRequest.hospitals?.area ?? "Karachi",
+                    neededBy: selectedRequest.needed_by,
+                    shareUrl,
+                  });
+                  window.open(waUrl, "_blank", "noopener,noreferrer");
+                }}
+              >
+                <Share2 className="h-4 w-4" />
+                <span>Share WhatsApp</span>
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={async () => {
+                  const url = `${window.location.origin}/share/${encodeURIComponent(
+                    selectedRequest.code
+                  )}`;
+                  try {
+                    await navigator.clipboard.writeText(url);
+                    toast.success(`Copied link for ${selectedRequest.code}`);
+                  } catch {
+                    toast.info(url);
+                  }
+                }}
+              >
+                <Copy className="h-4 w-4" />
+                <span>Copy link</span>
+              </Button>
+            </div>
+          )}
 
           <div className="space-y-2.5">
             <Link

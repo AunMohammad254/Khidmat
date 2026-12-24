@@ -2,7 +2,14 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Copy,
+  MapPin,
+  Share2,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertBox,
@@ -17,11 +24,19 @@ import {
   Select,
   StatusDot,
 } from "@/components/ui";
+import {
+  buildWhatsAppShareUrl,
+  canDonorHelp,
+  DONOR_CAN_DONATE_TO,
+  haversineKm,
+  KARACHI_AREAS,
+} from "@/lib/blood";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import {
   BLOOD_GROUPS,
   formatBloodGroup,
   VISIT_TIME_OPTIONS,
+  type BloodGroup,
   type BloodRequest,
   type DonorOffer,
 } from "@/lib/types";
@@ -37,8 +52,10 @@ function DonateContent() {
   const [requests, setRequests] = useState<BloodRequest[]>([]);
   const [myOffers, setMyOffers] = useState<DonorOffer[]>([]);
 
-  const [filterGroup, setFilterGroup] = useState("ALL");
-  const [filterArea, setFilterArea] = useState("ALL");
+  const [filterGroup, setFilterGroup] = useState<string>("ALL");
+  const [compatibleMode, setCompatibleMode] = useState(false);
+  const [myArea, setMyArea] = useState<string>("ALL");
+  const [showMatrix, setShowMatrix] = useState(false);
 
   const [selectedRequest, setSelectedRequest] = useState<BloodRequest | null>(
     null
@@ -48,38 +65,41 @@ function DonateContent() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = useCallback(async (uid: string | null) => {
-    const supabase = getSupabaseBrowser();
-    const { data: reqData } = await supabase
-      .from("blood_requests")
-      .select(
-        "id, code, requester_id, hospital_id, blood_group, component, units, needed_by, status, created_at, hospitals(id, name, area, check_in_desk)"
-      )
-      .eq("status", "published")
-      .order("created_at", { ascending: false });
-
-    const list = (reqData ?? []) as unknown as BloodRequest[];
-    setRequests(list);
-
-    if (preselectedId) {
-      const match = list.find((r) => r.id === preselectedId);
-      if (match) setSelectedRequest(match);
-    }
-
-    if (uid) {
-      const { data: offerData } = await supabase
-        .from("donor_offers")
+  const loadData = useCallback(
+    async (uid: string | null) => {
+      const supabase = getSupabaseBrowser();
+      const { data: reqData } = await supabase
+        .from("blood_requests")
         .select(
-          "id, request_id, donor_id, visit_time, status, created_at, blood_requests(id, code, hospital_id, blood_group, component, units, needed_by, status, hospitals(id, name, area, check_in_desk))"
+          "id, code, requester_id, hospital_id, blood_group, component, units, needed_by, status, created_at, hospitals(id, name, area, lat, lng, check_in_desk)"
         )
-        .eq("donor_id", uid)
+        .eq("status", "published")
         .order("created_at", { ascending: false });
 
-      if (offerData) {
-        setMyOffers(offerData as unknown as DonorOffer[]);
+      const list = (reqData ?? []) as unknown as BloodRequest[];
+      setRequests(list);
+
+      if (preselectedId) {
+        const match = list.find((r) => r.id === preselectedId);
+        if (match) setSelectedRequest(match);
       }
-    }
-  }, [preselectedId]);
+
+      if (uid) {
+        const { data: offerData } = await supabase
+          .from("donor_offers")
+          .select(
+            "id, request_id, donor_id, visit_time, status, created_at, blood_requests(id, code, hospital_id, blood_group, component, units, needed_by, status, hospitals(id, name, area, lat, lng, check_in_desk))"
+          )
+          .eq("donor_id", uid)
+          .order("created_at", { ascending: false });
+
+        if (offerData) {
+          setMyOffers(offerData as unknown as DonorOffer[]);
+        }
+      }
+    },
+    [preselectedId]
+  );
 
   useEffect(() => {
     let active = true;
@@ -103,6 +123,33 @@ function DonateContent() {
     };
   }, [loadData]);
 
+  async function handleCopyShare(req: BloodRequest) {
+    const url = `${window.location.origin}/share/${encodeURIComponent(req.code)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success(`Copied share link for ${req.code}`);
+    } catch {
+      toast.info(url);
+    }
+  }
+
+  function handleWhatsAppShare(req: BloodRequest) {
+    const shareUrl = `${window.location.origin}/share/${encodeURIComponent(
+      req.code
+    )}`;
+    const waUrl = buildWhatsAppShareUrl({
+      code: req.code,
+      bloodGroup: formatBloodGroup(req.blood_group),
+      component: req.component,
+      units: req.units,
+      hospitalName: req.hospitals?.name ?? req.hospital_id,
+      area: req.hospitals?.area ?? "Karachi",
+      neededBy: req.needed_by,
+      shareUrl,
+    });
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  }
+
   async function handleSendOffer(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedRequest) return;
@@ -123,7 +170,7 @@ function DonateContent() {
           visit_time: visitTime,
         })
         .select(
-          "id, request_id, donor_id, visit_time, status, created_at, blood_requests(id, code, hospital_id, blood_group, component, units, needed_by, status, hospitals(id, name, area, check_in_desk))"
+          "id, request_id, donor_id, visit_time, status, created_at, blood_requests(id, code, hospital_id, blood_group, component, units, needed_by, status, hospitals(id, name, area, lat, lng, check_in_desk))"
         )
         .single();
 
@@ -224,12 +271,17 @@ function DonateContent() {
     );
   }
 
-  // SCREEN 05: Offer a visit
+  // SCREEN 05: Offer a visit (+ Share on WhatsApp / Copy Link)
   if (selectedRequest) {
     return (
       <PageShell>
         <div className="space-y-5">
-          <PageTitle>Offer a visit</PageTitle>
+          <div className="flex items-center justify-between gap-2">
+            <PageTitle>Offer a visit</PageTitle>
+            <span className="text-xs font-semibold text-[#64748B]">
+              {selectedRequest.code}
+            </span>
+          </div>
 
           <div className="flex items-center gap-3.5 border-b border-[#E2E8F0] pb-4">
             <BloodGroupTile group={selectedRequest.blood_group} />
@@ -284,6 +336,24 @@ function DonateContent() {
               >
                 Send offer
               </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => handleWhatsAppShare(selectedRequest)}
+                >
+                  <Share2 className="h-4 w-4" />
+                  <span>WhatsApp</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => handleCopyShare(selectedRequest)}
+                >
+                  <Copy className="h-4 w-4" />
+                  <span>Copy link</span>
+                </Button>
+              </div>
               <Button
                 type="button"
                 variant="secondary"
@@ -301,16 +371,43 @@ function DonateContent() {
     );
   }
 
-  // SCREEN 04: Donate blood / Open requests + My visits
-  const uniqueAreas = Array.from(
-    new Set(requests.map((r) => r.hospitals?.area).filter(Boolean))
-  ) as string[];
+  // SCREEN 04: Karachi Blood Radar + Compatibility Mode + Distance Sorting
+  const selectedAreaObj =
+    myArea !== "ALL"
+      ? KARACHI_AREAS.find((a) => a.name === myArea) ?? null
+      : null;
 
-  const filtered = requests.filter((r) => {
-    if (filterGroup !== "ALL" && r.blood_group !== filterGroup) return false;
-    if (filterArea !== "ALL" && r.hospitals?.area !== filterArea) return false;
-    return true;
-  });
+  const enriched = requests
+    .map((req) => {
+      const distanceKm =
+        selectedAreaObj && req.hospitals
+          ? haversineKm(
+              selectedAreaObj.lat,
+              selectedAreaObj.lng,
+              req.hospitals.lat,
+              req.hospitals.lng
+            )
+          : null;
+      return { req, distanceKm };
+    })
+    .filter(({ req }) => {
+      if (filterGroup !== "ALL") {
+        if (compatibleMode) {
+          if (!canDonorHelp(filterGroup as BloodGroup, req.blood_group)) {
+            return false;
+          }
+        } else if (req.blood_group !== filterGroup) {
+          return false;
+        }
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (a.distanceKm !== null && b.distanceKm !== null) {
+        return a.distanceKm - b.distanceKm;
+      }
+      return 0;
+    });
 
   return (
     <PageShell>
@@ -333,34 +430,65 @@ function DonateContent() {
             </Select>
           </FormField>
 
-          <FormField id="filterArea" label="Area">
+          <FormField id="myArea" label="Your Karachi area">
             <Select
-              id="filterArea"
-              value={filterArea}
-              onChange={(e) => setFilterArea(e.target.value)}
+              id="myArea"
+              value={myArea}
+              onChange={(e) => setMyArea(e.target.value)}
             >
               <option value="ALL">All areas</option>
-              {uniqueAreas.map((a) => (
-                <option key={a} value={a}>
-                  {a}
+              {KARACHI_AREAS.map((a) => (
+                <option key={a.name} value={a.name}>
+                  {a.name}
                 </option>
               ))}
             </Select>
           </FormField>
         </div>
 
-        <section>
-          <h2 className="mb-2 text-[15px] font-bold text-[#132238]">
-            Open requests
-          </h2>
+        {/* Compatibility Mode Toggle */}
+        {filterGroup !== "ALL" && (
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-[13px]">
+            <div>
+              <p className="font-semibold text-[#132238]">
+                Show all requests {formatBloodGroup(filterGroup)} can donate to
+              </p>
+              <p className="text-xs text-[#64748B]">
+                Matches{" "}
+                {DONOR_CAN_DONATE_TO[filterGroup as BloodGroup]
+                  .map(formatBloodGroup)
+                  .join(", ")}
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={compatibleMode}
+              onChange={(e) => setCompatibleMode(e.target.checked)}
+              className="h-4 w-4 accent-[#A81632]"
+            />
+          </label>
+        )}
 
-          {filtered.length === 0 ? (
+        <section>
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-[15px] font-bold text-[#132238]">
+              Open requests ({enriched.length})
+            </h2>
+            {selectedAreaObj && (
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#64748B]">
+                <MapPin className="h-3 w-3" />
+                <span>Sorted nearest</span>
+              </span>
+            )}
+          </div>
+
+          {enriched.length === 0 ? (
             <p className="py-4 text-sm text-[#64748B]">
               No matching open requests right now.
             </p>
           ) : (
             <div className="divide-y divide-[#E2E8F0] border-t border-b border-[#E2E8F0]">
-              {filtered.map((req) => (
+              {enriched.map(({ req, distanceKm }) => (
                 <button
                   key={req.id}
                   type="button"
@@ -375,9 +503,17 @@ function DonateContent() {
                       </p>
                       <p className="text-[13px] text-[#64748B]">
                         {req.hospitals?.area ?? "Karachi"} · {req.component}
+                        {distanceKm !== null && ` · ~${distanceKm} km`}
                       </p>
                       <p className="text-[13px] text-[#64748B]">
                         Needed {req.needed_by.toLowerCase()}
+                        {compatibleMode &&
+                          filterGroup !== "ALL" &&
+                          req.blood_group !== filterGroup && (
+                            <span className="ml-1.5 rounded bg-[#EFF4F9] px-1.5 py-0.5 text-[11px] font-semibold text-[#132238]">
+                              Compatible
+                            </span>
+                          )}
                       </p>
                     </div>
                   </div>
@@ -387,6 +523,36 @@ function DonateContent() {
             </div>
           )}
         </section>
+
+        {/* Expandable Compatibility Reference */}
+        <div className="rounded-[10px] border border-[#E2E8F0] bg-white">
+          <button
+            type="button"
+            onClick={() => setShowMatrix((v) => !v)}
+            className="flex w-full items-center justify-between px-3.5 py-3 text-[13px] font-semibold text-[#132238]"
+          >
+            <span>Blood compatibility guide (red cells)</span>
+            {showMatrix ? (
+              <ChevronUp className="h-4 w-4 text-[#64748B]" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-[#64748B]" />
+            )}
+          </button>
+          {showMatrix && (
+            <div className="border-t border-[#E2E8F0] px-3.5 py-3 space-y-1.5 text-xs">
+              {BLOOD_GROUPS.map((bg) => (
+                <div key={bg} className="flex items-center justify-between">
+                  <span className="font-bold text-[#A81632]">
+                    {formatBloodGroup(bg)} donor
+                  </span>
+                  <span className="text-[#475569]">
+                    → {DONOR_CAN_DONATE_TO[bg].map(formatBloodGroup).join(", ")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
         <SafetyBox>
           Blood bank staff check donor eligibility and compatibility. The

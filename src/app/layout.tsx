@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import { ToastProvider } from "@/components/ToastProvider";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { KhidmatAssistant } from "@/components/KhidmatAssistant";
 import "./globals.css";
 
 const inter = Inter({
@@ -34,6 +35,7 @@ export default function RootLayout({
         <ToastProvider />
         <Navbar />
         <div className="flex-1 flex flex-col">{children}</div>
+        <KhidmatAssistant />
         <Footer />
       </body>
     </html>

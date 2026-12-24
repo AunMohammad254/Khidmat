@@ -26,6 +26,8 @@ export default function BloodBankPage() {
     "requests"
   );
   const [pendingRequests, setPendingRequests] = useState<BloodRequest[]>([]);
+  const [publishedCount, setPublishedCount] = useState(0);
+  const [completedCount, setCompletedCount] = useState(0);
   const [pendingOffers, setPendingOffers] = useState<DonorOffer[]>([]);
   const [confirmedOffers, setConfirmedOffers] = useState<DonorOffer[]>([]);
 
@@ -38,7 +40,7 @@ export default function BloodBankPage() {
 
   const loadData = useCallback(async () => {
     const supabase = getSupabaseBrowser();
-    const [reqRes, offerRes] = await Promise.all([
+    const [reqRes, offerRes, pubRes, compRes] = await Promise.all([
       supabase
         .from("blood_requests")
         .select(
@@ -53,6 +55,14 @@ export default function BloodBankPage() {
         )
         .in("status", ["pending_confirmation", "confirmed"])
         .order("created_at", { ascending: true }),
+      supabase
+        .from("blood_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "published"),
+      supabase
+        .from("donor_offers")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "completed"),
     ]);
 
     if (reqRes.data) {
@@ -65,6 +75,8 @@ export default function BloodBankPage() {
       );
       setConfirmedOffers(offers.filter((o) => o.status === "confirmed"));
     }
+    setPublishedCount(pubRes.count ?? 0);
+    setCompletedCount(compRes.count ?? 0);
   }, []);
 
   useEffect(() => {
@@ -380,6 +392,23 @@ export default function BloodBankPage() {
         <div className="flex items-center justify-between">
           <PageTitle>Blood bank</PageTitle>
           <StatusDot tone="green" label="Staff view" />
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-center">
+            <p className="text-lg font-bold text-[#132238]">{publishedCount}</p>
+            <p className="text-[11px] font-medium text-[#64748B]">Published</p>
+          </div>
+          <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-center">
+            <p className="text-lg font-bold text-[#A81632]">
+              {pendingRequests.length + pendingOffers.length}
+            </p>
+            <p className="text-[11px] font-medium text-[#64748B]">To review</p>
+          </div>
+          <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-center">
+            <p className="text-lg font-bold text-[#15803D]">{completedCount}</p>
+            <p className="text-[11px] font-medium text-[#64748B]">Recorded</p>
+          </div>
         </div>
 
         <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-[#F1F5F9] p-1">
