@@ -1,19 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  HeartPulse,
-  Loader2,
-  MapPin,
-  RefreshCw,
-  ShieldCheck,
-  Users,
-  UtensilsCrossed,
-} from "lucide-react";
 import { AppShell, PageLoader, useRequireRole } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
+import {
+  AlertBox,
+  Button,
+  Card,
+  CardTitle,
+  FormField,
+  InfoBox,
+  Input,
+  Select,
+  Textarea,
+} from "@/components/ui";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import {
   formatDateTime,
@@ -105,7 +105,7 @@ export default function HelpPage() {
       setAddress("");
       setNote("");
       setUrgency("normal");
-      setFormSuccess("Your request has been saved privately.");
+      setFormSuccess("Your request has been saved.");
       await loadData(true);
     } catch (err) {
       setFormError(
@@ -116,11 +116,13 @@ export default function HelpPage() {
     }
   }
 
-  if (authLoading) return <PageLoader message="Checking family access..." />;
+  if (authLoading) return <PageLoader message="Loading family page..." />;
   if (authError || !profile) {
     return (
-      <div className="p-6 text-center text-sm text-rose-700">
-        {authError ?? "Unable to load family page."}
+      <div className="mx-auto max-w-[390px] p-4">
+        <AlertBox variant="error">
+          {authError ?? "Unable to load family page."}
+        </AlertBox>
       </div>
     );
   }
@@ -129,124 +131,90 @@ export default function HelpPage() {
     <AppShell
       profile={profile}
       title="Ask for help"
-      subtitle="Submit a private request for food or medical assistance."
+      subtitle="Request food or medical help in private."
     >
-      <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
-        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-        <p>
-          <strong>Privacy protected:</strong> Your address and phone are shown
-          only to the coordinator and your assigned volunteer.
-        </p>
-      </div>
+      <InfoBox>
+        Your address and phone are shown only to the coordinator and your
+        assigned volunteer.
+      </InfoBox>
 
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
-        <h2 className="text-base font-bold text-stone-900">New request</h2>
+      <Card>
+        <CardTitle>New request</CardTitle>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-stone-800">
-              Type of help
-            </label>
-            <div className="grid grid-cols-2 gap-2.5">
+          <FormField label="Type of help">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setKind("food")}
-                className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition ${
+                className={`h-[46px] rounded-[10px] border text-[14px] font-medium transition ${
                   kind === "food"
-                    ? "border-emerald-600 bg-emerald-50 text-emerald-900"
-                    : "border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                    ? "border-[#1f2937] bg-[#1f2937] text-[#ffffff]"
+                    : "border-[#d5dde5] bg-[#ffffff] text-[#111827] hover:bg-[#f3f4f6]"
                 }`}
               >
-                <UtensilsCrossed className="h-4 w-4" />
-                <span>Food</span>
+                Food
               </button>
               <button
                 type="button"
                 onClick={() => setKind("medical")}
-                className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition ${
+                className={`h-[46px] rounded-[10px] border text-[14px] font-medium transition ${
                   kind === "medical"
-                    ? "border-emerald-600 bg-emerald-50 text-emerald-900"
-                    : "border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                    ? "border-[#1f2937] bg-[#1f2937] text-[#ffffff]"
+                    : "border-[#d5dde5] bg-[#ffffff] text-[#111827] hover:bg-[#f3f4f6]"
                 }`}
               >
-                <HeartPulse className="h-4 w-4" />
-                <span>Medical</span>
+                Medical
               </button>
             </div>
-          </div>
+          </FormField>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="householdSize"
-                className="mb-1.5 block text-sm font-medium text-stone-800"
-              >
-                Household size
-              </label>
-              <input
-                id="householdSize"
-                type="number"
-                min={1}
-                required
-                value={householdSize}
-                onChange={(e) => setHouseholdSize(e.target.value)}
-                className="min-h-[46px] w-full rounded-xl border border-stone-300 px-3.5 text-base outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
-              />
-            </div>
+          <FormField id="householdSize" label="Household size">
+            <Input
+              id="householdSize"
+              type="number"
+              min={1}
+              required
+              value={householdSize}
+              onChange={(e) => setHouseholdSize(e.target.value)}
+            />
+          </FormField>
 
-            <div>
-              <label
-                htmlFor="area"
-                className="mb-1.5 block text-sm font-medium text-stone-800"
-              >
-                Area
-              </label>
-              <select
-                id="area"
-                required
-                value={area}
-                onChange={(e) => setArea(e.target.value)}
-                className="min-h-[46px] w-full rounded-xl border border-stone-300 bg-white px-3 text-base outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
-              >
-                {areas.map((a) => (
-                  <option key={a.name} value={a.name}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="address"
-              className="mb-1.5 block text-sm font-medium text-stone-800"
+          <FormField id="area" label="Area">
+            <Select
+              id="area"
+              required
+              value={area}
+              onChange={(e) => setArea(e.target.value)}
             >
-              Address
-            </label>
-            <input
+              {areas.map((a) => (
+                <option key={a.name} value={a.name}>
+                  {a.name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+
+          <FormField id="address" label="Address">
+            <Input
               id="address"
               type="text"
               required
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="House / flat, street, nearby landmark"
-              className="min-h-[46px] w-full rounded-xl border border-stone-300 px-3.5 text-base outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+              placeholder="House or flat, street, landmark"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label className="mb-2 block text-sm font-medium text-stone-800">
-              Urgency
-            </label>
-            <div className="grid grid-cols-2 gap-2.5">
+          <FormField label="Urgency">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setUrgency("normal")}
-                className={`min-h-[46px] rounded-xl border text-sm font-semibold transition ${
+                className={`h-[46px] rounded-[10px] border text-[14px] font-medium transition ${
                   urgency === "normal"
-                    ? "border-emerald-600 bg-emerald-50 text-emerald-900"
-                    : "border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                    ? "border-[#1f2937] bg-[#1f2937] text-[#ffffff]"
+                    : "border-[#d5dde5] bg-[#ffffff] text-[#111827] hover:bg-[#f3f4f6]"
                 }`}
               >
                 Normal
@@ -254,129 +222,82 @@ export default function HelpPage() {
               <button
                 type="button"
                 onClick={() => setUrgency("urgent")}
-                className={`min-h-[46px] rounded-xl border text-sm font-semibold transition ${
+                className={`h-[46px] rounded-[10px] border text-[14px] font-medium transition ${
                   urgency === "urgent"
-                    ? "border-rose-500 bg-rose-50 text-rose-900"
-                    : "border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                    ? "border-[#1f2937] bg-[#1f2937] text-[#ffffff]"
+                    : "border-[#d5dde5] bg-[#ffffff] text-[#111827] hover:bg-[#f3f4f6]"
                 }`}
               >
                 Urgent
               </button>
             </div>
-          </div>
+          </FormField>
 
-          <div>
-            <label
-              htmlFor="note"
-              className="mb-1.5 block text-sm font-medium text-stone-800"
-            >
-              Note <span className="font-normal text-stone-500">(optional)</span>
-            </label>
-            <textarea
+          <FormField id="note" label="Note" hint="(optional)">
+            <Textarea
               id="note"
               rows={2}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={
                 kind === "medical"
-                  ? "Describe the medical need or medicine required"
-                  : "Any dietary or delivery note"
+                  ? "Describe the medical need"
+                  : "Any delivery note"
               }
-              className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-base outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
             />
-          </div>
+          </FormField>
 
-          {formError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{formError}</span>
-            </div>
-          )}
+          {formError && <AlertBox variant="error">{formError}</AlertBox>}
+          {formSuccess && <AlertBox variant="success">{formSuccess}</AlertBox>}
 
-          {formSuccess && (
-            <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{formSuccess}</span>
-            </div>
-          )}
-
-          <button
+          <Button
             type="submit"
-            disabled={submitting}
-            className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-base font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60"
+            loading={submitting}
+            loadingText="Submitting..."
           >
-            {submitting && <Loader2 className="h-5 w-5 animate-spin" />}
-            <span>{submitting ? "Submitting..." : "Submit private request"}</span>
-          </button>
+            Submit request
+          </Button>
         </form>
-      </section>
+      </Card>
 
-      <section className="mt-8">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-bold text-stone-900">My requests</h2>
-          <button
-            type="button"
-            onClick={() => loadData(true)}
-            disabled={refreshing}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-100 disabled:opacity-60"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
-            />
-            <span>Refresh</span>
-          </button>
-        </div>
+      <div className="flex items-center justify-between pt-2">
+        <CardTitle>My requests</CardTitle>
+        <button
+          type="button"
+          onClick={() => loadData(true)}
+          disabled={refreshing}
+          className="text-[13px] font-medium text-[#4b5563] underline underline-offset-2 hover:text-[#111827] disabled:opacity-50"
+        >
+          {refreshing ? "Refreshing..." : "Refresh"}
+        </button>
+      </div>
 
-        {loadingList ? (
-          <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center text-sm text-stone-500">
-            Loading requests...
-          </div>
-        ) : requests.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
-            No requests yet
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {requests.map((r) => (
-              <div
-                key={r.id}
-                className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-base font-bold capitalize text-stone-900">
-                      {r.kind} help
-                    </span>
-                    {r.urgency === "urgent" && <StatusBadge value="urgent" />}
-                  </div>
+      {loadingList ? (
+        <InfoBox>Loading requests...</InfoBox>
+      ) : requests.length === 0 ? (
+        <InfoBox>No requests yet</InfoBox>
+      ) : (
+        <div className="space-y-3">
+          {requests.map((r) => (
+            <Card key={r.id} className="space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <CardTitle className="capitalize">{r.kind} help</CardTitle>
+                <div className="flex items-center gap-1.5">
+                  {r.urgency === "urgent" && <StatusBadge value="urgent" />}
                   <StatusBadge value={r.status} />
                 </div>
-
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-600">
-                  <span className="inline-flex items-center gap-1">
-                    <Users className="h-3.5 w-3.5 text-stone-400" />
-                    Household of {r.household_size}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5 text-stone-400" />
-                    {r.area}
-                  </span>
-                  <span>{formatDateTime(r.created_at)}</span>
-                </div>
-
-                {r.note && (
-                  <p className="mt-2 rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-700">
-                    {r.note}
-                  </p>
-                )}
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+
+              <p className="text-[14px] text-[#4b5563]">
+                Household of {r.household_size} · {r.area} ·{" "}
+                {formatDateTime(r.created_at)}
+              </p>
+
+              {r.note && <InfoBox>{r.note}</InfoBox>}
+            </Card>
+          ))}
+        </div>
+      )}
     </AppShell>
   );
 }

@@ -1,16 +1,16 @@
 import type { DonationStatus, RequestStatus, RequestUrgency } from "@/lib/types";
 
 const STATUS_STYLES: Record<string, string> = {
-  available: "bg-amber-100 text-amber-900 border-amber-200",
-  open: "bg-amber-100 text-amber-900 border-amber-200",
-  claimed: "bg-sky-100 text-sky-900 border-sky-200",
-  matched: "bg-sky-100 text-sky-900 border-sky-200",
-  picked_up: "bg-indigo-100 text-indigo-900 border-indigo-200",
-  delivered: "bg-emerald-100 text-emerald-900 border-emerald-200",
-  fulfilled: "bg-emerald-100 text-emerald-900 border-emerald-200",
-  closed: "bg-stone-200 text-stone-700 border-stone-300",
-  urgent: "bg-rose-100 text-rose-800 border-rose-200",
-  normal: "bg-stone-100 text-stone-700 border-stone-200",
+  available: "border-[#d5dde5] bg-[#f3f4f6] text-[#111827]",
+  open: "border-[#d5dde5] bg-[#f3f4f6] text-[#111827]",
+  claimed: "border-[#1f2937] bg-[#ffffff] text-[#111827]",
+  matched: "border-[#1f2937] bg-[#ffffff] text-[#111827]",
+  picked_up: "border-[#1f2937] bg-[#f3f4f6] text-[#111827]",
+  delivered: "border-[#1f2937] bg-[#1f2937] text-[#ffffff]",
+  fulfilled: "border-[#1f2937] bg-[#1f2937] text-[#ffffff]",
+  closed: "border-[#d5dde5] bg-[#f3f4f6] text-[#4b5563]",
+  urgent: "border-[#111827] bg-[#111827] text-[#ffffff]",
+  normal: "border-[#d5dde5] bg-[#ffffff] text-[#4b5563]",
 };
 
 const LABELS: Record<string, string> = {
@@ -33,8 +33,8 @@ export function StatusBadge({
 }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-        STATUS_STYLES[value] ?? "bg-stone-100 text-stone-700 border-stone-200"
+      className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[12px] font-medium ${
+        STATUS_STYLES[value] ?? "border-[#d5dde5] bg-[#f3f4f6] text-[#4b5563]"
       }`}
     >
       {LABELS[value] ?? value}

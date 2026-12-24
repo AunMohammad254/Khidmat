@@ -3,42 +3,20 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import {
-  AlertCircle,
-  HeartHandshake,
-  Loader2,
-  Package,
-  Truck,
-  Users,
-} from "lucide-react";
+import { PageLoader } from "@/components/AppShell";
+import { AlertBox, Button, Card, FormField, Input } from "@/components/ui";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import { ROLE_ROUTES, type AppRole } from "@/lib/types";
 
 type SignupRole = "donor" | "volunteer" | "family";
 
-const ROLE_OPTIONS: {
-  value: SignupRole;
-  label: string;
-  desc: string;
-  icon: typeof Package;
-}[] = [
-  {
-    value: "donor",
-    label: "Donor",
-    desc: "Post extra food for pickup",
-    icon: Package,
-  },
-  {
-    value: "volunteer",
-    label: "Volunteer",
-    desc: "Claim pickups and deliver",
-    icon: Truck,
-  },
+const ROLE_OPTIONS: { value: SignupRole; label: string; desc: string }[] = [
+  { value: "donor", label: "Donor", desc: "Post extra food for pickup" },
+  { value: "volunteer", label: "Volunteer", desc: "Claim pickups and deliver" },
   {
     value: "family",
     label: "Family",
-    desc: "Ask for food or medical help privately",
-    icon: Users,
+    desc: "Ask for food or medical help in private",
   },
 ];
 
@@ -65,10 +43,7 @@ function LoginForm() {
       .single();
 
     if (profileErr || !data?.role) {
-      throw new Error(
-        profileErr?.message ??
-          "Profile not found. Make sure the database SQL trigger has been run."
-      );
+      throw new Error(profileErr?.message ?? "Could not load your profile.");
     }
 
     router.replace(ROLE_ROUTES[data.role as AppRole]);
@@ -105,7 +80,7 @@ function LoginForm() {
         }
         if (!data.session) {
           throw new Error(
-            "Email confirmation is enabled in Supabase Auth. Please disable Confirm Email in Auth settings or confirm your email, then log in."
+            "Email confirmation is enabled. Turn off Confirm email in Supabase Auth settings, then log in."
           );
         }
 
@@ -131,27 +106,36 @@ function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen bg-stone-50 px-4 py-8">
-      <div className="mx-auto max-w-md">
-        <Link href="/" className="mb-6 inline-flex items-center gap-2">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-700 text-white">
-            <HeartHandshake className="h-5 w-5" />
-          </span>
-          <span className="text-lg font-bold text-stone-900">Khidmat</span>
+    <div className="min-h-screen bg-[#ffffff] text-[#111827]">
+      <main className="mx-auto max-w-[390px] px-4 py-8">
+        <Link
+          href="/"
+          className="inline-block text-[14px] font-semibold text-[#111827]"
+        >
+          Khidmat
         </Link>
 
-        <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1">
+        <h1 className="mt-4 text-[28px] font-semibold leading-[1.2] tracking-tight text-[#111827]">
+          {mode === "signup" ? "Create account" : "Log in"}
+        </h1>
+        <p className="mt-1.5 text-[14px] text-[#4b5563]">
+          {mode === "signup"
+            ? "Choose your role to get started."
+            : "Sign in to continue to your page."}
+        </p>
+
+        <Card className="mt-5">
+          <div className="grid grid-cols-2 gap-1 rounded-[10px] bg-[#f3f4f6] p-1">
             <button
               type="button"
               onClick={() => {
                 setMode("login");
                 setError(null);
               }}
-              className={`min-h-[42px] rounded-lg text-sm font-semibold transition ${
+              className={`h-[40px] rounded-[8px] text-[14px] font-medium transition ${
                 mode === "login"
-                  ? "bg-white text-stone-900 shadow-xs"
-                  : "text-stone-600 hover:text-stone-900"
+                  ? "bg-[#ffffff] text-[#111827] border border-[#d5dde5]"
+                  : "text-[#4b5563] hover:text-[#111827]"
               }`}
             >
               Log in
@@ -162,10 +146,10 @@ function LoginForm() {
                 setMode("signup");
                 setError(null);
               }}
-              className={`min-h-[42px] rounded-lg text-sm font-semibold transition ${
+              className={`h-[40px] rounded-[8px] text-[14px] font-medium transition ${
                 mode === "signup"
-                  ? "bg-white text-stone-900 shadow-xs"
-                  : "text-stone-600 hover:text-stone-900"
+                  ? "bg-[#ffffff] text-[#111827] border border-[#d5dde5]"
+                  : "text-[#4b5563] hover:text-[#111827]"
               }`}
             >
               Sign up
@@ -175,86 +159,59 @@ function LoginForm() {
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             {mode === "signup" && (
               <>
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-stone-800">
-                    I am signing up as
-                  </label>
+                <FormField label="Role">
                   <div className="space-y-2">
                     {ROLE_OPTIONS.map((opt) => {
-                      const Icon = opt.icon;
                       const selected = role === opt.value;
                       return (
                         <button
                           key={opt.value}
                           type="button"
                           onClick={() => setRole(opt.value)}
-                          className={`flex min-h-[54px] w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition ${
+                          className={`w-full rounded-[10px] border px-3 py-2.5 text-left transition ${
                             selected
-                              ? "border-emerald-600 bg-emerald-50 text-emerald-950"
-                              : "border-stone-200 bg-white text-stone-800 hover:bg-stone-50"
+                              ? "border-[#1f2937] bg-[#f3f4f6] text-[#111827]"
+                              : "border-[#d5dde5] bg-[#ffffff] text-[#111827] hover:bg-[#f3f4f6]"
                           }`}
                         >
-                          <Icon
-                            className={`h-5 w-5 shrink-0 ${
-                              selected ? "text-emerald-700" : "text-stone-400"
-                            }`}
-                          />
-                          <div>
-                            <p className="text-sm font-semibold">{opt.label}</p>
-                            <p className="text-xs text-stone-600">{opt.desc}</p>
-                          </div>
+                          <p className="text-[14px] font-medium text-[#111827]">
+                            {opt.label}
+                          </p>
+                          <p className="text-[13px] text-[#4b5563]">
+                            {opt.desc}
+                          </p>
                         </button>
                       );
                     })}
                   </div>
-                </div>
+                </FormField>
 
-                <div>
-                  <label
-                    htmlFor="fullName"
-                    className="mb-1.5 block text-sm font-medium text-stone-800"
-                  >
-                    Full name
-                  </label>
-                  <input
+                <FormField id="fullName" label="Full name">
+                  <Input
                     id="fullName"
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Ayesha Khan"
-                    className="min-h-[46px] w-full rounded-xl border border-stone-300 bg-white px-3.5 text-base text-stone-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                    placeholder="Ayesha Khan"
                   />
-                </div>
+                </FormField>
 
-                <div>
-                  <label
-                    htmlFor="phone"
-                    className="mb-1.5 block text-sm font-medium text-stone-800"
-                  >
-                    Phone number
-                  </label>
-                  <input
+                <FormField id="phone" label="Phone number">
+                  <Input
                     id="phone"
                     type="tel"
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="e.g. 0300-1234567"
-                    className="min-h-[46px] w-full rounded-xl border border-stone-300 bg-white px-3.5 text-base text-stone-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                    placeholder="0300-1234567"
                   />
-                </div>
+                </FormField>
               </>
             )}
 
-            <div>
-              <label
-                htmlFor="email"
-                className="mb-1.5 block text-sm font-medium text-stone-800"
-              >
-                Email
-              </label>
-              <input
+            <FormField id="email" label="Email">
+              <Input
                 id="email"
                 type="email"
                 required
@@ -262,18 +219,11 @@ function LoginForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="min-h-[46px] w-full rounded-xl border border-stone-300 bg-white px-3.5 text-base text-stone-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
               />
-            </div>
+            </FormField>
 
-            <div>
-              <label
-                htmlFor="password"
-                className="mb-1.5 block text-sm font-medium text-stone-800"
-              >
-                Password
-              </label>
-              <input
+            <FormField id="password" label="Password">
+              <Input
                 id="password"
                 type="password"
                 required
@@ -284,52 +234,30 @@ function LoginForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 6 characters"
-                className="min-h-[46px] w-full rounded-xl border border-stone-300 bg-white px-3.5 text-base text-stone-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
               />
-            </div>
+            </FormField>
 
-            {error && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
+            {error && <AlertBox variant="error">{error}</AlertBox>}
 
-            <button
+            <Button
               type="submit"
-              disabled={loading}
-              className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-base font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60"
+              loading={loading}
+              loadingText={
+                mode === "signup" ? "Creating account..." : "Logging in..."
+              }
             >
-              {loading && <Loader2 className="h-5 w-5 animate-spin" />}
-              <span>
-                {loading
-                  ? mode === "signup"
-                    ? "Creating account..."
-                    : "Logging in..."
-                  : mode === "signup"
-                    ? "Create account"
-                    : "Log in"}
-              </span>
-            </button>
+              {mode === "signup" ? "Sign up" : "Log in"}
+            </Button>
           </form>
-        </div>
-      </div>
+        </Card>
+      </main>
     </div>
   );
 }
 
 export default function LoginPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-stone-50">
-          <Loader2 className="h-6 w-6 animate-spin text-emerald-700" />
-        </div>
-      }
-    >
+    <Suspense fallback={<PageLoader />}>
       <LoginForm />
     </Suspense>
   );

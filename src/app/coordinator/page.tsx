@@ -1,21 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Clock,
-  HeartPulse,
-  Loader2,
-  MapPin,
-  Phone,
-  RefreshCw,
-  Sparkles,
-  Users,
-  Utensils,
-} from "lucide-react";
 import { AppShell, PageLoader, useRequireRole } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
+import {
+  AlertBox,
+  Button,
+  Card,
+  CardTitle,
+  DeliverySteps,
+  FormField,
+  InfoBox,
+  Select,
+} from "@/components/ui";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import {
   formatDateTime,
@@ -169,7 +166,7 @@ export default function CoordinatorPage() {
         delete next[donationId];
         return next;
       });
-      setSuccessBanner("Match confirmed! Assigned volunteer can now deliver.");
+      setSuccessBanner("Match confirmed.");
       await loadData(true);
     } catch (err) {
       setErrorBanner(
@@ -194,7 +191,7 @@ export default function CoordinatorPage() {
 
       if (error) throw error;
 
-      setSuccessBanner("Medical request marked as closed.");
+      setSuccessBanner("Medical request closed.");
       await loadData(true);
     } catch (err) {
       setErrorBanner(
@@ -206,12 +203,14 @@ export default function CoordinatorPage() {
   }
 
   if (authLoading) {
-    return <PageLoader message="Checking coordinator access..." />;
+    return <PageLoader message="Loading coordinator page..." />;
   }
   if (authError || !profile) {
     return (
-      <div className="p-6 text-center text-sm text-rose-700">
-        {authError ?? "Unable to load coordinator dashboard."}
+      <div className="mx-auto max-w-[390px] p-4">
+        <AlertBox variant="error">
+          {authError ?? "Unable to load coordinator page."}
+        </AlertBox>
       </div>
     );
   }
@@ -225,11 +224,11 @@ export default function CoordinatorPage() {
   return (
     <AppShell
       profile={profile}
-      title="Coordinator desk"
-      subtitle="Match surplus food privately to families and close medical requests."
+      title="Coordinator"
+      subtitle="Match donations to food requests and close medical requests."
     >
-      <div className="mb-4 flex items-center justify-between">
-        <p className="text-xs font-medium text-stone-600">
+      <div className="flex items-center justify-between">
+        <p className="text-[13px] text-[#4b5563]">
           {foodRequests.length} open food · {medicalRequests.length} open
           medical
         </p>
@@ -237,292 +236,212 @@ export default function CoordinatorPage() {
           type="button"
           onClick={() => loadData(true)}
           disabled={refreshing}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-100 disabled:opacity-60"
+          className="text-[13px] font-medium text-[#4b5563] underline underline-offset-2 hover:text-[#111827] disabled:opacity-50"
         >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
-          />
-          <span>Refresh</span>
+          {refreshing ? "Refreshing..." : "Refresh"}
         </button>
       </div>
 
-      {errorBanner && (
-        <div
-          role="alert"
-          className="mb-4 flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{errorBanner}</span>
-        </div>
-      )}
+      {errorBanner && <AlertBox variant="error">{errorBanner}</AlertBox>}
+      {successBanner && <AlertBox variant="success">{successBanner}</AlertBox>}
 
-      {successBanner && (
-        <div className="mb-4 flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-900">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{successBanner}</span>
-        </div>
-      )}
+      {/* Unmatched Food Donations */}
+      <CardTitle>Unmatched donations ({unmatchedDonations.length})</CardTitle>
 
-      {/* Unmatched Donations */}
-      <section>
-        <h2 className="mb-3 text-base font-bold text-stone-900">
-          Unmatched food donations ({unmatchedDonations.length})
-        </h2>
+      {loadingList ? (
+        <InfoBox>Loading donations...</InfoBox>
+      ) : unmatchedDonations.length === 0 ? (
+        <InfoBox>No unmatched donations right now.</InfoBox>
+      ) : (
+        <div className="space-y-3">
+          {unmatchedDonations.map((d) => {
+            const suggestion = suggestions[d.id];
+            const noMatch = noMatchMessage[d.id];
+            const isSuggesting = suggestingId === d.id;
+            const isConfirming = confirmingId === d.id;
+            const selectedManual =
+              manualSelection[d.id] ?? foodRequests[0]?.id ?? "";
 
-        {loadingList ? (
-          <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center text-sm text-stone-500">
-            Loading donations...
-          </div>
-        ) : unmatchedDonations.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center text-sm text-stone-500">
-            No unmatched donations right now.
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {unmatchedDonations.map((d) => {
-              const suggestion = suggestions[d.id];
-              const noMatch = noMatchMessage[d.id];
-              const isSuggesting = suggestingId === d.id;
-              const isConfirming = confirmingId === d.id;
-              const selectedManual =
-                manualSelection[d.id] ?? foodRequests[0]?.id ?? "";
-
-              return (
-                <div
-                  key={d.id}
-                  className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-base font-bold text-stone-900">
-                      {d.title}
-                    </h3>
-                    <StatusBadge value={d.status} />
-                  </div>
-
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-600">
-                    <span className="inline-flex items-center gap-1">
-                      <Utensils className="h-3.5 w-3.5 text-stone-400" />
-                      {d.servings} servings
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5 text-stone-400" />
-                      {d.area}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-stone-400" />
-                      By {formatDateTime(d.pickup_by)}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={isSuggesting}
-                    onClick={() => handleSuggestMatch(d.id)}
-                    className="mt-3 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60"
-                  >
-                    {isSuggesting ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Sparkles className="h-4 w-4" />
-                    )}
-                    <span>
-                      {isSuggesting ? "Finding best match..." : "Suggest match"}
-                    </span>
-                  </button>
-
-                  {noMatch && (
-                    <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-center text-xs font-medium text-amber-900">
-                      {noMatch}
-                    </p>
-                  )}
-
-                  {suggestion && (
-                    <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold uppercase tracking-wide text-emerald-800">
-                          {suggestion.isFallback
-                            ? "Nearest match"
-                            : "Gemini suggestion"}
-                        </span>
-                        <StatusBadge value={suggestion.urgency} />
-                      </div>
-
-                      <p className="mt-1.5 text-sm font-semibold text-stone-900">
-                        {suggestion.area} · {suggestion.distanceKm} km away ·
-                        Household of {suggestion.householdSize}
-                      </p>
-                      <p className="mt-1 text-xs text-stone-700">
-                        {suggestion.reason}
-                      </p>
-
-                      <button
-                        type="button"
-                        disabled={isConfirming}
-                        onClick={() =>
-                          handleConfirmMatch(d.id, suggestion.requestId)
-                        }
-                        className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-stone-900 px-4 text-sm font-semibold text-white transition hover:bg-stone-800 disabled:opacity-60"
-                      >
-                        {isConfirming && (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        )}
-                        <span>
-                          {isConfirming ? "Confirming..." : "Confirm match"}
-                        </span>
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Manual fallback selector */}
-                  {foodRequests.length > 0 ? (
-                    <div className="mt-3 border-t border-stone-100 pt-3">
-                      <label className="mb-1.5 block text-xs font-medium text-stone-600">
-                        Or match manually
-                      </label>
-                      <div className="flex gap-2">
-                        <select
-                          value={selectedManual}
-                          onChange={(e) =>
-                            setManualSelection((prev) => ({
-                              ...prev,
-                              [d.id]: e.target.value,
-                            }))
-                          }
-                          className="min-h-[42px] flex-1 rounded-xl border border-stone-300 bg-white px-2.5 text-xs text-stone-900 outline-none focus:border-emerald-600"
-                        >
-                          {foodRequests.map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.area} · {r.household_size} ppl (
-                              {r.urgency})
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          disabled={isConfirming || !selectedManual}
-                          onClick={() =>
-                            handleConfirmMatch(d.id, selectedManual)
-                          }
-                          className="min-h-[42px] shrink-0 rounded-xl border border-stone-300 bg-white px-3.5 text-xs font-semibold text-stone-800 hover:bg-stone-100 disabled:opacity-60"
-                        >
-                          Confirm
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    !noMatch && (
-                      <p className="mt-3 text-center text-xs text-stone-500">
-                        No suitable request
-                      </p>
-                    )
-                  )}
+            return (
+              <Card key={d.id} className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <CardTitle>{d.title}</CardTitle>
+                  <StatusBadge value={d.status} />
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+
+                <p className="text-[14px] text-[#4b5563]">
+                  {d.servings} servings · {d.area} · By{" "}
+                  {formatDateTime(d.pickup_by)}
+                </p>
+
+                <Button
+                  type="button"
+                  loading={isSuggesting}
+                  loadingText="Finding match..."
+                  onClick={() => handleSuggestMatch(d.id)}
+                >
+                  Suggest match
+                </Button>
+
+                {noMatch && <InfoBox>{noMatch}</InfoBox>}
+
+                {suggestion && (
+                  <InfoBox className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-semibold text-[#111827]">
+                        {suggestion.isFallback
+                          ? "Nearest match"
+                          : "Suggested match"}
+                      </span>
+                      <StatusBadge value={suggestion.urgency} />
+                    </div>
+
+                    <p className="text-[14px] font-medium text-[#111827]">
+                      {suggestion.area} · {suggestion.distanceKm} km away ·
+                      Household of {suggestion.householdSize}
+                    </p>
+                    <p className="text-[14px] text-[#4b5563]">
+                      {suggestion.reason}
+                    </p>
+
+                    <Button
+                      type="button"
+                      loading={isConfirming}
+                      loadingText="Confirming..."
+                      onClick={() =>
+                        handleConfirmMatch(d.id, suggestion.requestId)
+                      }
+                    >
+                      Confirm match
+                    </Button>
+                  </InfoBox>
+                )}
+
+                {foodRequests.length > 0 ? (
+                  <div className="space-y-2 border-t border-[#d5dde5] pt-3">
+                    <FormField
+                      id={`manual-${d.id}`}
+                      label="Or pick a request manually"
+                    >
+                      <Select
+                        id={`manual-${d.id}`}
+                        value={selectedManual}
+                        onChange={(e) =>
+                          setManualSelection((prev) => ({
+                            ...prev,
+                            [d.id]: e.target.value,
+                          }))
+                        }
+                      >
+                        {foodRequests.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.area} · Household of {r.household_size} (
+                            {r.urgency})
+                          </option>
+                        ))}
+                      </Select>
+                    </FormField>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={!selectedManual}
+                      loading={isConfirming}
+                      loadingText="Confirming..."
+                      onClick={() => handleConfirmMatch(d.id, selectedManual)}
+                    >
+                      Confirm manual match
+                    </Button>
+                  </div>
+                ) : (
+                  !noMatch && <InfoBox>No suitable request</InfoBox>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      )}
 
       {/* Medical Help Requests */}
-      <section className="mt-8">
-        <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-stone-900">
-          <HeartPulse className="h-4 w-4 text-rose-600" />
-          <span>Medical help requests ({medicalRequests.length})</span>
-        </h2>
+      <div className="pt-2">
+        <CardTitle>Medical requests ({medicalRequests.length})</CardTitle>
+      </div>
 
-        {loadingList ? (
-          <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center text-sm text-stone-500">
-            Loading medical requests...
-          </div>
-        ) : medicalRequests.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center text-sm text-stone-500">
-            No open medical requests.
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {medicalRequests.map((r) => {
-              const isClosing = closingId === r.id;
-              return (
-                <div
-                  key={r.id}
-                  className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-bold text-stone-900">
-                        {r.profiles?.full_name || "Family"} · {r.area}
-                      </p>
-                      <p className="mt-0.5 text-xs text-stone-600">
-                        Household of {r.household_size} ·{" "}
-                        {formatDateTime(r.created_at)}
-                      </p>
-                    </div>
-                    <StatusBadge value={r.urgency} />
-                  </div>
+      {loadingList ? (
+        <InfoBox>Loading medical requests...</InfoBox>
+      ) : medicalRequests.length === 0 ? (
+        <InfoBox>No open medical requests.</InfoBox>
+      ) : (
+        <div className="space-y-3">
+          {medicalRequests.map((r) => {
+            const isClosing = closingId === r.id;
+            return (
+              <Card key={r.id} className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <CardTitle>
+                    {r.profiles?.full_name || "Family"} · {r.area}
+                  </CardTitle>
+                  <StatusBadge value={r.urgency} />
+                </div>
 
-                  <div className="mt-2.5 space-y-1 rounded-xl bg-stone-50 p-3 text-xs text-stone-800">
-                    <p className="flex items-start gap-1.5">
-                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-stone-500" />
-                      <span>{r.address}</span>
+                <p className="text-[14px] text-[#4b5563]">
+                  Household of {r.household_size} ·{" "}
+                  {formatDateTime(r.created_at)}
+                </p>
+
+                <InfoBox className="space-y-1">
+                  <p>{r.address}</p>
+                  {r.profiles?.phone && (
+                    <p>
+                      Phone:{" "}
+                      <a
+                        href={`tel:${r.profiles.phone}`}
+                        className="font-medium text-[#111827] underline"
+                      >
+                        {r.profiles.phone}
+                      </a>
                     </p>
-                    {r.profiles?.phone && (
-                      <p className="flex items-center gap-1.5">
-                        <Phone className="h-3.5 w-3.5 shrink-0 text-stone-500" />
-                        <a
-                          href={`tel:${r.profiles.phone}`}
-                          className="font-semibold text-emerald-800 underline"
-                        >
-                          {r.profiles.phone}
-                        </a>
-                      </p>
-                    )}
-                    {r.note && (
-                      <p className="pt-1 text-stone-700">Note: {r.note}</p>
-                    )}
-                  </div>
+                  )}
+                  {r.note && <p>Note: {r.note}</p>}
+                </InfoBox>
 
-                  <button
-                    type="button"
-                    disabled={isClosing}
-                    onClick={() => handleCloseMedical(r.id)}
-                    className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-800 transition hover:bg-stone-100 disabled:opacity-60"
-                  >
-                    {isClosing && <Loader2 className="h-4 w-4 animate-spin" />}
-                    <span>
-                      {isClosing ? "Closing..." : "Mark medical request closed"}
-                    </span>
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={isClosing}
+                  loadingText="Closing..."
+                  onClick={() => handleCloseMedical(r.id)}
+                >
+                  Mark closed
+                </Button>
+              </Card>
+            );
+          })}
+        </div>
+      )}
 
-      {/* Matched / Completed Overview */}
+      {/* Matched & Delivered */}
       {matchedDonations.length > 0 && (
-        <section className="mt-8">
-          <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-stone-900">
-            <Users className="h-4 w-4 text-emerald-700" />
-            <span>Matched &amp; delivered ({matchedDonations.length})</span>
-          </h2>
-          <div className="space-y-2.5">
+        <>
+          <div className="pt-2">
+            <CardTitle>
+              Matched and delivered ({matchedDonations.length})
+            </CardTitle>
+          </div>
+          <div className="space-y-3">
             {matchedDonations.map((d) => (
-              <div
-                key={d.id}
-                className="flex items-center justify-between rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm"
-              >
-                <div>
-                  <p className="font-semibold text-stone-900">{d.title}</p>
-                  <p className="text-xs text-stone-500">
-                    {d.servings} servings · {d.area}
-                  </p>
+              <Card key={d.id} className="space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <CardTitle>{d.title}</CardTitle>
+                  <StatusBadge value={d.status} />
                 </div>
-                <StatusBadge value={d.status} />
-              </div>
+                <p className="text-[14px] text-[#4b5563]">
+                  {d.servings} servings · {d.area}
+                </p>
+                <DeliverySteps status={d.status} />
+              </Card>
             ))}
           </div>
-        </section>
+        </>
       )}
     </AppShell>
   );

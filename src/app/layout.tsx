@@ -1,23 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 
-const sans = Plus_Jakarta_Sans({
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-sans",
+  variable: "--font-inter",
   display: "swap",
 });
 
 export const metadata: Metadata = {
   title: "Khidmat — Food & Welfare Coordination",
   description:
-    "Connect extra food with nearby families in Karachi — privately, safely, and fast.",
+    "Connect extra food with nearby families in Karachi — privately and fast.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#047857",
+  themeColor: "#1f2937",
 };
 
 export default function RootLayout({
@@ -26,8 +26,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={sans.variable}>
-      <body className="min-h-screen bg-stone-50 text-stone-900 antialiased">
+    <html lang="en" className={inter.variable}>
+      <body className="min-h-screen bg-[#ffffff] text-[14px] text-[#111827] antialiased">
         {children}
       </body>
     </html>

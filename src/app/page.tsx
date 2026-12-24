@@ -2,13 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  HeartHandshake,
-  ShieldCheck,
-  Truck,
-  UtensilsCrossed,
-} from "lucide-react";
+import { Card, CardTitle, InfoBox } from "@/components/ui";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import { ROLE_LABELS, ROLE_ROUTES, type AppRole } from "@/lib/types";
 
@@ -35,7 +29,7 @@ export default function HomePage() {
           setRole(data.role as AppRole);
         }
       } catch {
-        // Env vars not set yet — keep landing page usable
+        // Ignore when env vars are not configured
       }
     }
     checkSession();
@@ -45,52 +39,40 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-stone-50">
-      <div className="mx-auto flex min-h-screen max-w-lg flex-col justify-between px-5 py-10">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-700 text-white shadow-sm">
-              <HeartHandshake className="h-6 w-6" />
-            </span>
-            <div>
-              <span className="text-xl font-bold tracking-tight text-stone-900">
-                Khidmat
-              </span>
-              <p className="text-xs font-medium text-emerald-700">
-                Karachi Food &amp; Welfare Network
-              </p>
-            </div>
+    <div className="min-h-screen bg-[#ffffff] text-[#111827]">
+      <main className="mx-auto flex min-h-screen max-w-[390px] flex-col justify-between px-4 py-8">
+        <div className="space-y-5">
+          <p className="text-[14px] font-semibold text-[#111827]">Khidmat</p>
+
+          <div>
+            <h1 className="text-[28px] font-semibold leading-[1.2] tracking-tight text-[#111827]">
+              Share extra food with nearby families in private.
+            </h1>
+            <p className="mt-2 text-[14px] text-[#4b5563]">
+              Donors post extra food, a coordinator matches it to a private
+              family request, and a volunteer delivers it.
+            </p>
           </div>
 
-          <h1 className="mt-10 text-3xl font-extrabold leading-tight tracking-tight text-stone-900">
-            Share extra food with nearby families — privately and fast.
-          </h1>
-          <p className="mt-3 text-base leading-relaxed text-stone-600">
-            Donors post surplus meals, coordinators match them privately to
-            families in need, and volunteers deliver before food goes to waste.
-          </p>
-
-          <div className="mt-8 flex flex-col gap-3">
+          <div className="space-y-2.5">
             {role ? (
               <Link
                 href={ROLE_ROUTES[role]}
-                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-5 text-base font-semibold text-white shadow-sm transition hover:bg-emerald-800"
+                className="flex h-[46px] w-full items-center justify-center rounded-[10px] bg-[#1f2937] px-4 text-[14px] font-medium text-[#ffffff] transition hover:bg-[#111827]"
               >
-                <span>Open {ROLE_LABELS[role]} Dashboard</span>
-                <ArrowRight className="h-5 w-5" />
+                Open {ROLE_LABELS[role]} page
               </Link>
             ) : (
               <>
                 <Link
                   href="/login?mode=signup"
-                  className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-5 text-base font-semibold text-white shadow-sm transition hover:bg-emerald-800"
+                  className="flex h-[46px] w-full items-center justify-center rounded-[10px] bg-[#1f2937] px-4 text-[14px] font-medium text-[#ffffff] transition hover:bg-[#111827]"
                 >
-                  <span>Sign up</span>
-                  <ArrowRight className="h-5 w-5" />
+                  Sign up
                 </Link>
                 <Link
                   href="/login"
-                  className="flex min-h-[52px] w-full items-center justify-center rounded-2xl border border-stone-300 bg-white px-5 text-base font-semibold text-stone-800 transition hover:bg-stone-100"
+                  className="flex h-[46px] w-full items-center justify-center rounded-[10px] border border-[#d5dde5] bg-[#ffffff] px-4 text-[14px] font-medium text-[#111827] transition hover:bg-[#f3f4f6]"
                 >
                   Log in
                 </Link>
@@ -98,51 +80,38 @@ export default function HomePage() {
             )}
           </div>
 
-          <div className="mt-10 space-y-3">
-            <div className="flex items-start gap-3 rounded-2xl border border-stone-200 bg-white p-4">
-              <UtensilsCrossed className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-              <div>
-                <p className="text-sm font-semibold text-stone-900">
-                  1. Donors post extra food
-                </p>
-                <p className="text-xs text-stone-600">
-                  List servings, Karachi area, and pickup deadline in seconds.
-                </p>
-              </div>
+          <Card className="space-y-3">
+            <CardTitle>How it works</CardTitle>
+            <div className="space-y-2 text-[14px] text-[#4b5563]">
+              <p>
+                <span className="font-medium text-[#111827]">1. Post food.</span>{" "}
+                Donors share extra meals with servings, area, and pickup time.
+              </p>
+              <p>
+                <span className="font-medium text-[#111827]">
+                  2. Match privately.
+                </span>{" "}
+                A coordinator matches food to a family request without exposing
+                family details.
+              </p>
+              <p>
+                <span className="font-medium text-[#111827]">3. Deliver.</span>{" "}
+                One volunteer claims the pickup and tracks it through Claimed,
+                Picked up, and Delivered.
+              </p>
             </div>
+          </Card>
 
-            <div className="flex items-start gap-3 rounded-2xl border border-stone-200 bg-white p-4">
-              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-              <div>
-                <p className="text-sm font-semibold text-stone-900">
-                  2. Families stay private
-                </p>
-                <p className="text-xs text-stone-600">
-                  Food and medical requests are hidden from other users — only
-                  the coordinator and assigned volunteer see drop-off details.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 rounded-2xl border border-stone-200 bg-white p-4">
-              <Truck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-              <div>
-                <p className="text-sm font-semibold text-stone-900">
-                  3. Volunteers deliver
-                </p>
-                <p className="text-xs text-stone-600">
-                  One volunteer claims each pickup and tracks it from pickup to
-                  handover.
-                </p>
-              </div>
-            </div>
-          </div>
+          <InfoBox>
+            Family addresses and phone numbers are never listed publicly. They
+            are shown only to the coordinator and the assigned volunteer.
+          </InfoBox>
         </div>
 
-        <footer className="mt-10 text-center text-xs text-stone-500">
-          Khidmat · Built for CodeStorm Karachi
+        <footer className="mt-8 text-[12px] text-[#4b5563]">
+          Khidmat · Karachi
         </footer>
-      </div>
+      </main>
     </div>
   );
 }

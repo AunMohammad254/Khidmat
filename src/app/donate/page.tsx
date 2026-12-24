@@ -1,17 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Clock,
-  Loader2,
-  MapPin,
-  RefreshCw,
-  Utensils,
-} from "lucide-react";
 import { AppShell, PageLoader, useRequireRole } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
+import {
+  AlertBox,
+  Button,
+  Card,
+  CardTitle,
+  DeliverySteps,
+  FormField,
+  InfoBox,
+  Input,
+  Select,
+} from "@/components/ui";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import { formatDateTime, type Area, type Donation } from "@/lib/types";
 
@@ -84,7 +86,10 @@ export default function DonatePage() {
     setFormSuccess(null);
 
     const parsedDate = new Date(pickupBy);
-    if (Number.isNaN(parsedDate.getTime()) || parsedDate.getTime() <= Date.now()) {
+    if (
+      Number.isNaN(parsedDate.getTime()) ||
+      parsedDate.getTime() <= Date.now()
+    ) {
       setFormError("Pickup time must be in the future.");
       return;
     }
@@ -113,7 +118,7 @@ export default function DonatePage() {
       setServings("10");
       setPickupAddress("");
       setPickupBy(defaultPickupValue());
-      setFormSuccess("Food donation posted! We will match it shortly.");
+      setFormSuccess("Donation posted.");
       await loadData(true);
     } catch (err) {
       setFormError(
@@ -124,11 +129,13 @@ export default function DonatePage() {
     }
   }
 
-  if (authLoading) return <PageLoader message="Checking donor access..." />;
+  if (authLoading) return <PageLoader message="Loading donor page..." />;
   if (authError || !profile) {
     return (
-      <div className="p-6 text-center text-sm text-rose-700">
-        {authError ?? "Unable to load donor dashboard."}
+      <div className="mx-auto max-w-[390px] p-4">
+        <AlertBox variant="error">
+          {authError ?? "Unable to load donor page."}
+        </AlertBox>
       </div>
     );
   }
@@ -136,211 +143,126 @@ export default function DonatePage() {
   return (
     <AppShell
       profile={profile}
-      title="Donate extra food"
-      subtitle="Post surplus meals so a volunteer can deliver them to a nearby family."
+      title="Donate food"
+      subtitle="Post extra food with a pickup time."
     >
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
-        <h2 className="text-base font-bold text-stone-900">Post a donation</h2>
+      <Card>
+        <CardTitle>Post extra food</CardTitle>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          <div>
-            <label
-              htmlFor="title"
-              className="mb-1.5 block text-sm font-medium text-stone-800"
-            >
-              What food are you sharing?
-            </label>
-            <input
+          <FormField id="title" label="Food title">
+            <Input
               id="title"
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Chicken Biryani trays"
-              className="min-h-[46px] w-full rounded-xl border border-stone-300 px-3.5 text-base outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+              placeholder="Chicken biryani trays"
             />
-          </div>
+          </FormField>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="servings"
-                className="mb-1.5 block text-sm font-medium text-stone-800"
-              >
-                Servings
-              </label>
-              <input
-                id="servings"
-                type="number"
-                min={1}
-                required
-                value={servings}
-                onChange={(e) => setServings(e.target.value)}
-                className="min-h-[46px] w-full rounded-xl border border-stone-300 px-3.5 text-base outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
-              />
-            </div>
+          <FormField id="servings" label="Servings">
+            <Input
+              id="servings"
+              type="number"
+              min={1}
+              required
+              value={servings}
+              onChange={(e) => setServings(e.target.value)}
+            />
+          </FormField>
 
-            <div>
-              <label
-                htmlFor="area"
-                className="mb-1.5 block text-sm font-medium text-stone-800"
-              >
-                Area
-              </label>
-              <select
-                id="area"
-                required
-                value={area}
-                onChange={(e) => setArea(e.target.value)}
-                className="min-h-[46px] w-full rounded-xl border border-stone-300 bg-white px-3 text-base outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
-              >
-                {areas.map((a) => (
-                  <option key={a.name} value={a.name}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="pickupBy"
-              className="mb-1.5 block text-sm font-medium text-stone-800"
+          <FormField id="area" label="Area">
+            <Select
+              id="area"
+              required
+              value={area}
+              onChange={(e) => setArea(e.target.value)}
             >
-              Pickup by
-            </label>
-            <input
+              {areas.map((a) => (
+                <option key={a.name} value={a.name}>
+                  {a.name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+
+          <FormField id="pickupBy" label="Pickup by">
+            <Input
               id="pickupBy"
               type="datetime-local"
               required
               value={pickupBy}
               onChange={(e) => setPickupBy(e.target.value)}
-              className="min-h-[46px] w-full rounded-xl border border-stone-300 px-3.5 text-base outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label
-              htmlFor="pickupAddress"
-              className="mb-1.5 block text-sm font-medium text-stone-800"
-            >
-              Pickup address
-            </label>
-            <input
+          <FormField id="pickupAddress" label="Pickup address">
+            <Input
               id="pickupAddress"
               type="text"
               required
               value={pickupAddress}
               onChange={(e) => setPickupAddress(e.target.value)}
-              placeholder="House / flat, street, landmark"
-              className="min-h-[46px] w-full rounded-xl border border-stone-300 px-3.5 text-base outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+              placeholder="House or flat, street, landmark"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label
-              htmlFor="contactPhone"
-              className="mb-1.5 block text-sm font-medium text-stone-800"
-            >
-              Contact phone
-            </label>
-            <input
+          <FormField id="contactPhone" label="Contact phone">
+            <Input
               id="contactPhone"
               type="tel"
               required
               value={contactPhone}
               onChange={(e) => setContactPhone(e.target.value)}
               placeholder="0300-1234567"
-              className="min-h-[46px] w-full rounded-xl border border-stone-300 px-3.5 text-base outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
             />
-          </div>
+          </FormField>
 
-          {formError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{formError}</span>
-            </div>
-          )}
+          {formError && <AlertBox variant="error">{formError}</AlertBox>}
+          {formSuccess && <AlertBox variant="success">{formSuccess}</AlertBox>}
 
-          {formSuccess && (
-            <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{formSuccess}</span>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-base font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60"
-          >
-            {submitting && <Loader2 className="h-5 w-5 animate-spin" />}
-            <span>{submitting ? "Posting..." : "Post food donation"}</span>
-          </button>
+          <Button type="submit" loading={submitting} loadingText="Posting...">
+            Post food
+          </Button>
         </form>
-      </section>
+      </Card>
 
-      <section className="mt-8">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-bold text-stone-900">My donations</h2>
-          <button
-            type="button"
-            onClick={() => loadData(true)}
-            disabled={refreshing}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-100 disabled:opacity-60"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
-            />
-            <span>Refresh</span>
-          </button>
-        </div>
+      <div className="flex items-center justify-between pt-2">
+        <CardTitle>My donations</CardTitle>
+        <button
+          type="button"
+          onClick={() => loadData(true)}
+          disabled={refreshing}
+          className="text-[13px] font-medium text-[#4b5563] underline underline-offset-2 hover:text-[#111827] disabled:opacity-50"
+        >
+          {refreshing ? "Refreshing..." : "Refresh"}
+        </button>
+      </div>
 
-        {loadingList ? (
-          <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center text-sm text-stone-500">
-            Loading donations...
-          </div>
-        ) : donations.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
-            No donations yet
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {donations.map((d) => (
-              <div
-                key={d.id}
-                className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-base font-bold text-stone-900">
-                    {d.title}
-                  </h3>
-                  <StatusBadge value={d.status} />
-                </div>
-
-                <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-stone-600">
-                  <span className="inline-flex items-center gap-1">
-                    <Utensils className="h-3.5 w-3.5 text-stone-400" />
-                    {d.servings} servings
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5 text-stone-400" />
-                    {d.area}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5 text-stone-400" />
-                    Pickup by {formatDateTime(d.pickup_by)}
-                  </span>
-                </div>
+      {loadingList ? (
+        <InfoBox>Loading donations...</InfoBox>
+      ) : donations.length === 0 ? (
+        <InfoBox>No donations yet</InfoBox>
+      ) : (
+        <div className="space-y-3">
+          {donations.map((d) => (
+            <Card key={d.id} className="space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <CardTitle>{d.title}</CardTitle>
+                <StatusBadge value={d.status} />
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+
+              <p className="text-[14px] text-[#4b5563]">
+                {d.servings} servings · {d.area} · Pickup by{" "}
+                {formatDateTime(d.pickup_by)}
+              </p>
+
+              <DeliverySteps status={d.status} />
+            </Card>
+          ))}
+        </div>
+      )}
     </AppShell>
   );
 }
