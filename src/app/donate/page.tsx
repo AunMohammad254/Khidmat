@@ -201,9 +201,11 @@ function DonateContent() {
           </div>
 
           <SafetyBox>
-            {isConfirmed
-              ? "Check in at the blood bank. Staff will review your health and decide whether you can donate."
-              : "Wait for the blood bank to confirm your visit before travelling."}
+            {selectedOffer.status === "completed"
+              ? "Thank you. Blood bank staff have recorded your completed donation."
+              : isConfirmed
+                ? "Check in at the blood bank. Staff will review your health and decide whether you can donate."
+                : "Wait for the blood bank to confirm your visit before travelling."}
           </SafetyBox>
 
           <p className="text-[13px] text-[#64748B]">

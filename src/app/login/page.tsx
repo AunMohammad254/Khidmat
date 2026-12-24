@@ -101,6 +101,7 @@ function LoginForm() {
           });
         if (signInErr) throw signInErr;
         if (!data.user) throw new Error("Could not log in.");
+        toast.dismiss();
         toast.success("Signed in");
         await redirectAfterAuth(data.user.id);
       }
