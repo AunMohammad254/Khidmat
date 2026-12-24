@@ -1,72 +1,65 @@
--- Khidmat: Database Schema, Row Level Security & Atomic RPCs
--- Run this in the Supabase SQL Editor for project dvnbbuykfowzkjbmczxl.
--- Also turn OFF "Confirm email" in Authentication -> Providers -> Email for the demo.
+-- Khidmat Blood Donation: Database Schema, Row Level Security & Atomic RPCs
+-- Run this in the Supabase SQL Editor for a fresh project.
+-- Turn OFF "Confirm email" in Authentication -> Providers -> Email for demo signups.
 
-create type app_role as enum ('donor', 'volunteer', 'family', 'coordinator');
+create type public.app_role as enum ('donor', 'requester', 'blood_bank');
 
-create table areas (
-  name text primary key,
+create sequence public.kh_request_seq start 104;
+
+create table public.hospitals (
+  id text primary key,
+  name text not null,
+  area text not null,
   lat float8 not null,
-  lng float8 not null
+  lng float8 not null,
+  check_in_desk text not null default 'Blood bank reception'
 );
 
-create table profiles (
+create table public.profiles (
   id uuid primary key references auth.users on delete cascade,
-  role app_role not null,
-  full_name text not null,
-  phone text not null
+  role public.app_role not null default 'donor',
+  full_name text not null default '',
+  phone text not null default ''
 );
 
-create table requests (
+create table public.blood_requests (
   id uuid primary key default gen_random_uuid(),
-  family_id uuid not null default auth.uid() references profiles,
-  kind text not null check (kind in ('food', 'medical')),
-  household_size int not null check (household_size > 0),
-  area text not null references areas,
-  address text not null,
-  note text,
-  urgency text not null default 'normal' check (urgency in ('normal', 'urgent')),
-  status text not null default 'open' check (status in ('open', 'matched', 'fulfilled', 'closed')),
+  code text not null default ('KH-' || nextval('public.kh_request_seq')),
+  requester_id uuid default auth.uid() references public.profiles on delete set null,
+  hospital_id text not null references public.hospitals,
+  blood_group text not null check (blood_group in ('A+','A-','B+','B-','O+','O-','AB+','AB-')),
+  component text not null check (component in ('Red cells','Platelets','Plasma','Whole blood')),
+  units int not null check (units > 0 and units <= 10),
+  needed_by text not null check (needed_by in ('Today','Tomorrow','Within 3 days')),
+  status text not null default 'awaiting_review' check (status in ('awaiting_review','published','returned','closed')),
   created_at timestamptz not null default now()
 );
 
-create table donations (
+create table public.donor_offers (
   id uuid primary key default gen_random_uuid(),
-  donor_id uuid not null references profiles,
-  title text not null,
-  servings int not null check (servings > 0),
-  area text not null references areas,
-  pickup_by timestamptz not null,
-  status text not null default 'available' check (status in ('available', 'claimed', 'picked_up', 'delivered')),
-  volunteer_id uuid references profiles,
-  request_id uuid references requests,
+  request_id uuid not null references public.blood_requests on delete cascade,
+  donor_id uuid not null default auth.uid() references public.profiles on delete cascade,
+  visit_time text not null,
+  status text not null default 'pending_confirmation' check (status in ('pending_confirmation','confirmed','reschedule_requested','completed')),
   created_at timestamptz not null default now()
 );
 
-create table donation_private (
-  donation_id uuid primary key references donations on delete cascade,
-  pickup_address text not null,
-  contact_phone text not null
-);
+create index idx_blood_requests_status on public.blood_requests (status);
+create index idx_blood_requests_requester on public.blood_requests (requester_id);
+create index idx_donor_offers_request on public.donor_offers (request_id);
+create index idx_donor_offers_donor on public.donor_offers (donor_id);
 
--- Indexes for common access patterns
-create index idx_requests_family_id on requests (family_id);
-create index idx_requests_status_kind on requests (status, kind);
-create index idx_donations_donor_id on donations (donor_id);
-create index idx_donations_volunteer_id on donations (volunteer_id);
-create index idx_donations_status_request on donations (status, request_id);
-
--- Trigger: create profile on signup; forged 'coordinator' role falls back to 'donor'
-create function handle_new_user() returns trigger
+-- Signup trigger: forged 'blood_bank' role coerces to 'donor'
+create function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into profiles (id, role, full_name, phone)
+  insert into public.profiles (id, role, full_name, phone)
   values (
     new.id,
     case
-      when new.raw_user_meta_data->>'role' in ('donor', 'volunteer', 'family')
-        then (new.raw_user_meta_data->>'role')::app_role
-      else 'donor'
+      when new.raw_user_meta_data->>'role' in ('donor', 'requester')
+        then (new.raw_user_meta_data->>'role')::public.app_role
+      else 'donor'::public.app_role
     end,
     coalesce(new.raw_user_meta_data->>'full_name', ''),
     coalesce(new.raw_user_meta_data->>'phone', '')
@@ -76,219 +69,166 @@ end $$;
 
 create trigger on_auth_user_created
   after insert on auth.users
-  for each row execute function handle_new_user();
+  for each row execute function public.handle_new_user();
 
--- Helper: fetch current user's role without RLS recursion
-create function my_role() returns app_role
+create function public.my_role() returns public.app_role
 language sql stable security definer set search_path = public as $$
-  select role from profiles where id = auth.uid()
+  select role from public.profiles where id = auth.uid()
 $$;
 
--- Enable Row Level Security on every exposed table
-alter table areas enable row level security;
-alter table profiles enable row level security;
-alter table requests enable row level security;
-alter table donations enable row level security;
-alter table donation_private enable row level security;
+-- Row Level Security
+alter table public.hospitals enable row level security;
+alter table public.profiles enable row level security;
+alter table public.blood_requests enable row level security;
+alter table public.donor_offers enable row level security;
 
--- RLS Policies
-create policy a_read on areas
-  for select to anon, authenticated
-  using (true);
+create policy h_read on public.hospitals
+  for select to anon, authenticated using (true);
 
-create policy p_read on profiles
+create policy p_read on public.profiles
   for select to authenticated
-  using (id = (select auth.uid()) or (select my_role()) = 'coordinator');
+  using (id = (select auth.uid()) or (select public.my_role()) = 'blood_bank');
 
-create policy r_add on requests
-  for insert to authenticated
-  with check (
-    family_id = (select auth.uid())
-    and (select my_role()) = 'family'
-    and status = 'open'
+-- Separate anon & authenticated policies so anon never evaluates my_role()
+create policy br_read_public on public.blood_requests
+  for select to anon
+  using (status = 'published');
+
+create policy br_read_auth on public.blood_requests
+  for select to authenticated
+  using (
+    status = 'published'
+    or requester_id = (select auth.uid())
+    or (select public.my_role()) = 'blood_bank'
   );
 
-create policy r_read on requests
-  for select to authenticated
-  using (family_id = (select auth.uid()) or (select my_role()) = 'coordinator');
+create policy br_insert on public.blood_requests
+  for insert to authenticated
+  with check (
+    requester_id = (select auth.uid())
+    and status = 'awaiting_review'
+  );
 
-create policy r_update on requests
-  for update to authenticated
-  using ((select my_role()) = 'coordinator')
-  with check ((select my_role()) = 'coordinator');
-
-create policy d_read on donations
+create policy do_read on public.donor_offers
   for select to authenticated
   using (
     donor_id = (select auth.uid())
-    or (select my_role()) in ('volunteer', 'coordinator')
+    or (select public.my_role()) = 'blood_bank'
   );
 
-create policy dp_read on donation_private
-  for select to authenticated
-  using (
-    (select my_role()) = 'coordinator'
-    or exists (
-      select 1 from donations d
-      where d.id = donation_id
-        and (d.donor_id = (select auth.uid()) or d.volunteer_id = (select auth.uid()))
+create policy do_insert on public.donor_offers
+  for insert to authenticated
+  with check (
+    donor_id = (select auth.uid())
+    and status = 'pending_confirmation'
+    and exists (
+      select 1 from public.blood_requests br
+      where br.id = request_id and br.status = 'published'
     )
   );
 
--- Atomic RPCs
-create function post_donation(
-  p_title text,
-  p_servings int,
-  p_area text,
-  p_pickup_by timestamptz,
-  p_address text,
-  p_phone text
-) returns uuid
-language plpgsql security definer set search_path = public as $$
-declare new_id uuid;
-begin
-  if my_role() is distinct from 'donor' then
-    raise exception 'Donors only';
-  end if;
-  if p_pickup_by <= now() then
-    raise exception 'Pickup time is in the past';
-  end if;
-  if trim(coalesce(p_title, '')) = '' or trim(coalesce(p_address, '')) = '' or trim(coalesce(p_phone, '')) = '' then
-    raise exception 'Title, pickup address and phone are required';
-  end if;
-
-  insert into donations (donor_id, title, servings, area, pickup_by)
-  values (auth.uid(), trim(p_title), p_servings, p_area, p_pickup_by)
-  returning id into new_id;
-
-  insert into donation_private (donation_id, pickup_address, contact_phone)
-  values (new_id, trim(p_address), trim(p_phone));
-
-  return new_id;
-end $$;
-
-create function claim_donation(p_id uuid) returns void
+-- Atomic RPCs for blood bank staff & anonymized requester timeline
+create function public.review_blood_request(p_request_id uuid, p_action text)
+returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if my_role() is distinct from 'volunteer' then
-    raise exception 'Volunteers only';
+  if public.my_role() is distinct from 'blood_bank' then
+    raise exception 'Blood bank staff only';
   end if;
-  update donations
-  set status = 'claimed', volunteer_id = auth.uid()
-  where id = p_id and status = 'available' and pickup_by > now();
-
+  if p_action = 'publish' then
+    update public.blood_requests set status = 'published'
+    where id = p_request_id and status in ('awaiting_review', 'returned');
+  elsif p_action = 'return' then
+    update public.blood_requests set status = 'returned'
+    where id = p_request_id and status = 'awaiting_review';
+  else
+    raise exception 'Invalid action';
+  end if;
   if not found then
-    raise exception 'Already claimed or expired';
+    raise exception 'Request not found or already processed';
   end if;
 end $$;
 
-create function advance_delivery(p_id uuid) returns void
+create function public.review_donor_offer(p_offer_id uuid, p_action text)
+returns void
 language plpgsql security definer set search_path = public as $$
-declare s text; r uuid;
 begin
-  if my_role() is distinct from 'volunteer' then
-    raise exception 'Volunteers only';
+  if public.my_role() is distinct from 'blood_bank' then
+    raise exception 'Blood bank staff only';
   end if;
-
-  update donations
-  set status = case status when 'claimed' then 'picked_up' else 'delivered' end
-  where id = p_id
-    and volunteer_id = auth.uid()
-    and status in ('claimed', 'picked_up')
-    and request_id is not null
-  returning status, request_id into s, r;
-
+  if p_action = 'confirm' then
+    update public.donor_offers set status = 'confirmed'
+    where id = p_offer_id and status in ('pending_confirmation', 'reschedule_requested');
+  elsif p_action = 'reschedule' then
+    update public.donor_offers set status = 'reschedule_requested'
+    where id = p_offer_id and status = 'pending_confirmation';
+  elsif p_action = 'complete' then
+    update public.donor_offers set status = 'completed'
+    where id = p_offer_id and status = 'confirmed';
+  else
+    raise exception 'Invalid action';
+  end if;
   if not found then
-    raise exception 'Not allowed yet';
-  end if;
-
-  if s = 'delivered' then
-    update requests set status = 'fulfilled' where id = r;
+    raise exception 'Offer not found or invalid state';
   end if;
 end $$;
 
-create function assign_request(p_donation uuid, p_request uuid) returns void
-language plpgsql security definer set search_path = public as $$
-begin
-  if my_role() is distinct from 'coordinator' then
-    raise exception 'Coordinator only';
-  end if;
-
-  update requests
-  set status = 'matched'
-  where id = p_request and status = 'open' and kind = 'food';
-
-  if not found then
-    raise exception 'Request not available';
-  end if;
-
-  update donations
-  set request_id = p_request
-  where id = p_donation and request_id is null and status in ('available', 'claimed');
-
-  if not found then
-    raise exception 'Donation not available';
-  end if;
-end $$;
-
-create function get_dropoff(p_donation uuid)
-returns table (address text, phone text, household_size int)
+create function public.get_request_progress(p_request_id uuid)
+returns table (
+  has_offer boolean,
+  has_confirmed_visit boolean,
+  has_completed_donation boolean
+)
 language sql stable security definer set search_path = public as $$
-  select r.address, p.phone, r.household_size
-  from donations d
-  join requests r on r.id = d.request_id
-  join profiles p on p.id = r.family_id
-  where d.id = p_donation
-    and d.volunteer_id = auth.uid()
-    and d.status in ('claimed', 'picked_up')
+  select
+    exists(select 1 from public.donor_offers o where o.request_id = br.id),
+    exists(select 1 from public.donor_offers o where o.request_id = br.id and o.status in ('confirmed', 'completed')),
+    exists(select 1 from public.donor_offers o where o.request_id = br.id and o.status = 'completed')
+  from public.blood_requests br
+  where br.id = p_request_id
+    and (
+      br.requester_id = auth.uid()
+      or public.my_role() = 'blood_bank'
+    )
 $$;
 
--- Explicitly grant Data API access (required when automatic exposure is off)
+-- Explicit grants & revokes
 grant usage on schema public to anon, authenticated;
-grant select on table public.areas to anon, authenticated;
+grant usage, select on sequence public.kh_request_seq to authenticated;
+grant select on table public.hospitals to anon, authenticated;
 grant select on table public.profiles to authenticated;
-grant select, insert, update on table public.requests to authenticated;
-grant select on table public.donations to authenticated;
-grant select on table public.donation_private to authenticated;
+grant select on table public.blood_requests to anon;
+grant select, insert on table public.blood_requests to authenticated;
+grant select, insert on table public.donor_offers to authenticated;
 
--- Restrict RPC execution to authenticated users only (revoke anon explicitly)
-revoke all on function handle_new_user() from public, anon, authenticated;
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+revoke all on function public.my_role() from public, anon;
+grant execute on function public.my_role() to authenticated;
+revoke all on function public.review_blood_request(uuid, text) from public, anon;
+grant execute on function public.review_blood_request(uuid, text) to authenticated;
+revoke all on function public.review_donor_offer(uuid, text) from public, anon;
+grant execute on function public.review_donor_offer(uuid, text) to authenticated;
+revoke all on function public.get_request_progress(uuid) from public, anon;
+grant execute on function public.get_request_progress(uuid) to authenticated;
 
-revoke all on function my_role() from public, anon;
-grant execute on function my_role() to authenticated;
+-- Seed fictional Karachi hospitals
+insert into public.hospitals (id, name, area, lat, lng, check_in_desk) values
+  ('seaview', 'Seaview Hospital', 'Clifton', 24.81, 67.03, 'Blood bank reception'),
+  ('northside', 'Northside Hospital', 'North Nazimabad', 24.94, 67.04, 'Blood bank reception'),
+  ('crescent', 'Crescent Medical Centre', 'Gulshan-e-Iqbal', 24.92, 67.09, 'Blood bank reception'),
+  ('nazimabad-gen', 'Nazimabad General Hospital', 'Nazimabad', 24.91, 67.03, 'Blood bank reception'),
+  ('saddar-care', 'Saddar Care Hospital', 'Saddar', 24.86, 67.02, 'Blood bank reception'),
+  ('korangi-med', 'Korangi Welfare Medical', 'Korangi', 24.83, 67.13, 'Blood bank reception')
+on conflict (id) do nothing;
 
-revoke all on function post_donation(text, int, text, timestamptz, text, text) from public, anon;
-grant execute on function post_donation(text, int, text, timestamptz, text, text) to authenticated;
+-- Seed initial fictional published requests
+insert into public.blood_requests (code, hospital_id, blood_group, component, units, needed_by, status) values
+  ('KH-101', 'seaview', 'O-', 'Red cells', 2, 'Today', 'published'),
+  ('KH-102', 'northside', 'B+', 'Platelets', 1, 'Tomorrow', 'published'),
+  ('KH-103', 'crescent', 'A+', 'Red cells', 2, 'Tomorrow', 'published');
 
-revoke all on function claim_donation(uuid) from public, anon;
-grant execute on function claim_donation(uuid) to authenticated;
-
-revoke all on function advance_delivery(uuid) from public, anon;
-grant execute on function advance_delivery(uuid) to authenticated;
-
-revoke all on function assign_request(uuid, uuid) from public, anon;
-grant execute on function assign_request(uuid, uuid) to authenticated;
-
-revoke all on function get_dropoff(uuid) from public, anon;
-grant execute on function get_dropoff(uuid) to authenticated;
-
--- Seed Karachi areas (approximate coordinates for ranking)
-insert into areas (name, lat, lng) values
-  ('Naya Nazimabad', 24.98, 67.01),
-  ('North Nazimabad', 24.94, 67.04),
-  ('Nazimabad', 24.91, 67.03),
-  ('Liaquatabad', 24.90, 67.04),
-  ('Orangi', 24.95, 66.99),
-  ('Gulshan-e-Iqbal', 24.92, 67.09),
-  ('Saddar', 24.86, 67.02),
-  ('Clifton', 24.81, 67.03),
-  ('Korangi', 24.83, 67.13),
-  ('Malir', 24.89, 67.20)
-on conflict (name) do nothing;
-
--- Refresh PostgREST schema cache
 notify pgrst, 'reload schema';
 
--- After signing up your coordinator account in the app, promote it by running:
--- update profiles set role = 'coordinator'
--- where id = (select id from auth.users where email = 'YOUR_COORDINATOR_EMAIL');
+-- Promote a blood bank staff account after signup:
+-- update public.profiles set role = 'blood_bank'
+-- where id = (select id from auth.users where email = 'YOUR_STAFF_EMAIL');
