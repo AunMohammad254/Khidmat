@@ -61,20 +61,24 @@ export const Navbar: React.FC = () => {
   useEffect(() => {
     let active = true;
 
-    async function loadUser() {
+    async function loadUser(userId?: string | null) {
       try {
         const supabase = getSupabaseBrowser();
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        if (!session) {
+        let uid = userId;
+        if (uid === undefined) {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          uid = session?.user.id ?? null;
+        }
+        if (!uid) {
           if (active) setProfile(null);
           return;
         }
         const { data } = await supabase
           .from("profiles")
           .select("id, role, full_name, phone")
-          .eq("id", session.user.id)
+          .eq("id", uid)
           .single();
         if (active) setProfile((data as Profile) ?? null);
       } catch {
@@ -82,24 +86,22 @@ export const Navbar: React.FC = () => {
       }
     }
 
-    loadUser();
-
     let sub: { unsubscribe: () => void } | null = null;
     try {
       const supabase = getSupabaseBrowser();
-      const { data } = supabase.auth.onAuthStateChange(() => {
-        loadUser();
+      const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+        loadUser(session?.user.id ?? null);
       });
       sub = data.subscription;
     } catch {
-      // Ignore if env not configured
+      loadUser();
     }
 
     return () => {
       active = false;
       sub?.unsubscribe();
     };
-  }, [pathname]);
+  }, []);
 
   useEffect(() => {
     setDesktopMenuOpen(false);
