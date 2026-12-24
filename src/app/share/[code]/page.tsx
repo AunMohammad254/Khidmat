@@ -110,7 +110,7 @@ export default function ShareRequestPage() {
           <span className="text-xs font-semibold text-[#64748B]">
             {request.code}
           </span>
-          <StatusDot tone="green" label="Verified by blood bank" />
+          <StatusDot tone="green" label="Demo · Reviewed by blood bank" />
         </div>
 
         <div className="flex items-center gap-3.5 border-b border-[#E2E8F0] pb-4">

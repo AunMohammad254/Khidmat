@@ -13,8 +13,8 @@ export function PageShell({
   children: ReactNode;
 }) {
   return (
-    <main className="flex-1 pb-24 md:py-8 md:pb-12">
-      <div className="mx-auto max-w-md md:max-w-lg md:rounded-2xl md:border md:border-[#E2E8F0] bg-white px-4 py-5 md:p-7 md:shadow-xs animate-fadeIn">
+    <main className="flex-1 pb-36 md:py-8 md:pb-16">
+      <div className="mx-auto max-w-md md:max-w-2xl md:rounded-2xl md:border md:border-[#E2E8F0] bg-white px-4 py-5 md:p-8 md:shadow-xs animate-fadeIn">
         {children}
       </div>
     </main>

@@ -39,6 +39,9 @@ export default function RequestsPage() {
   const [authChecked, setAuthChecked] = useState(false);
 
   const [view, setView] = useState<"form" | "status">("form");
+  const [editingRequestId, setEditingRequestId] = useState<string | null>(null);
+  const [editingCode, setEditingCode] = useState<string | null>(null);
+
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
   const [myRequests, setMyRequests] = useState<BloodRequest[]>([]);
   const [selectedRequest, setSelectedRequest] = useState<BloodRequest | null>(
@@ -55,53 +58,96 @@ export default function RequestsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = useCallback(async (uid: string | null) => {
-    const supabase = getSupabaseBrowser();
-    const { data: hospData } = await supabase
-      .from("hospitals")
-      .select("id, name, area, lat, lng, check_in_desk")
-      .order("name");
-
-    if (hospData) {
-      const list = hospData as Hospital[];
-      setHospitals(list);
-      setHospitalId((prev) => prev || list[0]?.id || "");
-    }
-
-    if (uid) {
-      const { data: reqData } = await supabase
-        .from("blood_requests")
-        .select(
-          "id, code, requester_id, hospital_id, blood_group, component, units, needed_by, status, created_at, hospitals(id, name, area, check_in_desk)"
-        )
-        .eq("requester_id", uid)
-        .order("created_at", { ascending: false });
-
-      if (reqData) {
-        setMyRequests(reqData as unknown as BloodRequest[]);
-      }
+  const loadProgress = useCallback(async (reqId: string) => {
+    try {
+      const supabase = getSupabaseBrowser();
+      const { data } = await supabase.rpc("get_request_progress", {
+        p_request_id: reqId,
+      });
+      const row = Array.isArray(data) ? data[0] : data;
+      if (row) setProgress(row as RequestProgress);
+    } catch {
+      // Ignore
     }
   }, []);
 
+  const loadData = useCallback(
+    async (uid: string | null) => {
+      const supabase = getSupabaseBrowser();
+      const { data: hospData } = await supabase
+        .from("hospitals")
+        .select("id, name, area, lat, lng, check_in_desk")
+        .order("name");
+
+      if (hospData) {
+        const list = hospData as Hospital[];
+        setHospitals(list);
+        setHospitalId((prev) => prev || list[0]?.id || "");
+      }
+
+      if (uid) {
+        const { data: reqData } = await supabase
+          .from("blood_requests")
+          .select(
+            "id, code, requester_id, hospital_id, blood_group, component, units, needed_by, status, created_at, hospitals(id, name, area, check_in_desk)"
+          )
+          .eq("requester_id", uid)
+          .order("created_at", { ascending: false });
+
+        if (reqData) {
+          const list = reqData as unknown as BloodRequest[];
+          setMyRequests(list);
+          setSelectedRequest((prev) => {
+            if (!prev) return null;
+            const updated = list.find((r) => r.id === prev.id) ?? prev;
+            loadProgress(updated.id);
+            return updated;
+          });
+        }
+      }
+    },
+    [loadProgress]
+  );
+
   useEffect(() => {
     let active = true;
+    let currentUid: string | null = null;
+
     async function init() {
       try {
         const supabase = getSupabaseBrowser();
         const {
           data: { session },
         } = await supabase.auth.getSession();
-        const uid = session?.user.id ?? null;
+        currentUid = session?.user.id ?? null;
         if (!active) return;
-        setUserId(uid);
-        await loadData(uid);
+        setUserId(currentUid);
+        await loadData(currentUid);
       } finally {
         if (active) setAuthChecked(true);
       }
     }
     init();
+
+    // Realtime automatic status updates
+    const supabase = getSupabaseBrowser();
+    const channel = supabase
+      .channel("requests-live")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "blood_requests" },
+        () => loadData(currentUid)
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "donor_offers" },
+        () => loadData(currentUid)
+      )
+      .subscribe();
+
     return () => {
       active = false;
+      supabase.removeChannel(channel);
     };
   }, [loadData]);
 
@@ -109,16 +155,19 @@ export default function RequestsPage() {
     setSelectedRequest(req);
     setView("status");
     setProgress(null);
-    try {
-      const supabase = getSupabaseBrowser();
-      const { data } = await supabase.rpc("get_request_progress", {
-        p_request_id: req.id,
-      });
-      const row = Array.isArray(data) ? data[0] : data;
-      if (row) setProgress(row as RequestProgress);
-    } catch {
-      // Fallback to empty progress
-    }
+    await loadProgress(req.id);
+  }
+
+  function startEditReturned(req: BloodRequest) {
+    setEditingRequestId(req.id);
+    setEditingCode(req.code);
+    setHospitalId(req.hospital_id);
+    setBloodGroup(req.blood_group);
+    setComponent(req.component);
+    setUnits(String(req.units));
+    setNeededBy(req.needed_by);
+    setError(null);
+    setView("form");
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -139,26 +188,53 @@ export default function RequestsPage() {
     setSubmitting(true);
     try {
       const supabase = getSupabaseBrowser();
-      const { data, error: insertErr } = await supabase
-        .from("blood_requests")
-        .insert({
-          hospital_id: hospitalId,
-          blood_group: bloodGroup,
-          component,
-          units: unitsNum,
-          needed_by: neededBy,
-        })
-        .select(
-          "id, code, requester_id, hospital_id, blood_group, component, units, needed_by, status, created_at, hospitals(id, name, area, check_in_desk)"
-        )
-        .single();
 
-      if (insertErr) throw insertErr;
+      if (editingRequestId) {
+        const { error: rpcErr } = await supabase.rpc("resubmit_blood_request", {
+          p_request_id: editingRequestId,
+          p_hospital_id: hospitalId,
+          p_blood_group: bloodGroup,
+          p_component: component,
+          p_units: unitsNum,
+          p_needed_by: neededBy,
+        });
+        if (rpcErr) throw rpcErr;
 
-      toast.success("Request sent for blood bank review");
-      await loadData(userId);
-      if (data) {
-        await openStatus(data as unknown as BloodRequest);
+        toast.success(`Resubmitted ${editingCode ?? "request"} for review`);
+        const { data: updated } = await supabase
+          .from("blood_requests")
+          .select(
+            "id, code, requester_id, hospital_id, blood_group, component, units, needed_by, status, created_at, hospitals(id, name, area, check_in_desk)"
+          )
+          .eq("id", editingRequestId)
+          .single();
+
+        setEditingRequestId(null);
+        setEditingCode(null);
+        await loadData(userId);
+        if (updated) await openStatus(updated as unknown as BloodRequest);
+      } else {
+        const { data, error: insertErr } = await supabase
+          .from("blood_requests")
+          .insert({
+            hospital_id: hospitalId,
+            blood_group: bloodGroup,
+            component,
+            units: unitsNum,
+            needed_by: neededBy,
+          })
+          .select(
+            "id, code, requester_id, hospital_id, blood_group, component, units, needed_by, status, created_at, hospitals(id, name, area, check_in_desk)"
+          )
+          .single();
+
+        if (insertErr) throw insertErr;
+
+        toast.success("Request sent for blood bank review");
+        await loadData(userId);
+        if (data) {
+          await openStatus(data as unknown as BloodRequest);
+        }
       }
     } catch (err) {
       setError(
@@ -176,13 +252,16 @@ export default function RequestsPage() {
     const isPublished =
       selectedRequest.status === "published" ||
       selectedRequest.status === "closed";
+    const isClosed = selectedRequest.status === "closed";
+    const isReturned = selectedRequest.status === "returned";
     const hasOffer = Boolean(progress?.has_offer);
     const hasConfirmed = Boolean(progress?.has_confirmed_visit);
 
-    const statusLabel =
-      selectedRequest.status === "awaiting_review"
+    const statusLabel = isClosed
+      ? "Closed by blood bank"
+      : selectedRequest.status === "awaiting_review"
         ? "Awaiting review"
-        : selectedRequest.status === "returned"
+        : isReturned
           ? "Returned to form"
           : "Hospital review";
 
@@ -196,7 +275,7 @@ export default function RequestsPage() {
               {selectedRequest.code}
             </span>
             <StatusDot
-              tone={selectedRequest.status === "published" ? "amber" : "amber"}
+              tone={isClosed ? "green" : "amber"}
               label={statusLabel}
             />
           </div>
@@ -213,47 +292,67 @@ export default function RequestsPage() {
             </div>
           </div>
 
-          <RequestTimeline
-            steps={[
-              {
-                number: 1,
-                title: "Request published",
-                subtitle: isPublished
-                  ? "The hospital shared the blood request."
-                  : "Waiting for blood bank staff to publish.",
-                done: isPublished,
-              },
-              {
-                number: 2,
-                title: "Donor responded",
-                subtitle: hasOffer
-                  ? "Someone offered a visit."
-                  : "Waiting for a donor to offer a visit.",
-                done: hasOffer,
-              },
-              {
-                number: 3,
-                title: "Visit confirmed",
-                subtitle: hasConfirmed
-                  ? "The blood bank scheduled a visit."
-                  : "Blood bank will confirm the donor visit.",
-                done: hasConfirmed,
-              },
-              {
-                number: 4,
-                title: "Awaiting hospital update",
-                subtitle: "Contact the hospital to confirm availability.",
-                done: false,
-              },
-            ]}
-          />
+          {isReturned ? (
+            <div className="space-y-4">
+              <SafetyBox>
+                The blood bank returned this request for edits before
+                publishing. Update the details below and send it back for
+                review.
+              </SafetyBox>
+              <Button
+                type="button"
+                onClick={() => startEditReturned(selectedRequest)}
+              >
+                Edit and resubmit {selectedRequest.code}
+              </Button>
+            </div>
+          ) : (
+            <RequestTimeline
+              steps={[
+                {
+                  number: 1,
+                  title: "Request published",
+                  subtitle: isPublished
+                    ? "The hospital shared the blood request."
+                    : "Waiting for blood bank staff to publish.",
+                  done: isPublished,
+                },
+                {
+                  number: 2,
+                  title: "Donor responded",
+                  subtitle: hasOffer
+                    ? "Someone offered a visit."
+                    : "Waiting for a donor to offer a visit.",
+                  done: hasOffer,
+                },
+                {
+                  number: 3,
+                  title: "Visit confirmed",
+                  subtitle: hasConfirmed
+                    ? "The blood bank scheduled a visit."
+                    : "Blood bank will confirm the donor visit.",
+                  done: hasConfirmed,
+                },
+                {
+                  number: 4,
+                  title: isClosed
+                    ? "Request closed"
+                    : "Awaiting hospital update",
+                  subtitle: isClosed
+                    ? "The blood bank closed this request."
+                    : "Contact the hospital to confirm availability.",
+                  done: isClosed,
+                },
+              ]}
+            />
+          )}
 
           <SafetyBox>
             Donor details stay private. A confirmed visit does not mean blood is
             available.
           </SafetyBox>
 
-          {isPublished && (
+          {selectedRequest.status === "published" && (
             <div className="grid grid-cols-2 gap-2">
               <Button
                 type="button"
@@ -321,11 +420,27 @@ export default function RequestsPage() {
     );
   }
 
-  // SCREEN 02: Request blood form (+ list of user's requests)
+  // SCREEN 02: Request blood form (+ Edit returned request + list of user's requests)
   return (
     <PageShell>
       <div className="space-y-5">
-        <PageTitle>Request blood</PageTitle>
+        <div className="flex items-center justify-between gap-2">
+          <PageTitle>
+            {editingCode ? `Edit ${editingCode}` : "Request blood"}
+          </PageTitle>
+          {editingCode && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingRequestId(null);
+                setEditingCode(null);
+              }}
+              className="text-xs font-semibold text-[#64748B] underline"
+            >
+              Cancel edit
+            </button>
+          )}
+        </div>
 
         {!userId && (
           <SafetyBox>
@@ -431,9 +546,11 @@ export default function RequestsPage() {
           <Button
             type="submit"
             loading={submitting}
-            loadingText="Sending for review..."
+            loadingText={
+              editingCode ? "Resubmitting..." : "Sending for review..."
+            }
           >
-            Send for review
+            {editingCode ? "Resubmit for review" : "Send for review"}
           </Button>
 
           <p className="text-center text-xs text-[#64748B]">

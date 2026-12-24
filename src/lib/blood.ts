@@ -1,9 +1,10 @@
-import type { BloodGroup } from "@/lib/types";
+import type { BloodComponent, BloodGroup, NeededBy } from "@/lib/types";
 
 /**
- * Red blood cell (RBC) compatibility: which recipient blood groups
- * a donor of the given blood group can safely donate red cells to.
- * Note: Blood bank staff always perform final cross-matching.
+ * Red blood cell (RBC) compatibility ONLY.
+ * Platelets, plasma, and whole blood have different compatibility rules
+ * and therefore require exact blood group matching here.
+ * Blood bank staff always perform final cross-matching.
  */
 export const DONOR_CAN_DONATE_TO: Record<BloodGroup, BloodGroup[]> = {
   "O-": ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"],
@@ -18,9 +19,86 @@ export const DONOR_CAN_DONATE_TO: Record<BloodGroup, BloodGroup[]> = {
 
 export function canDonorHelp(
   donorGroup: BloodGroup,
-  requestedGroup: BloodGroup
+  requestedGroup: BloodGroup,
+  component: BloodComponent
 ): boolean {
+  if (component !== "Red cells") {
+    return donorGroup === requestedGroup;
+  }
   return DONOR_CAN_DONATE_TO[donorGroup]?.includes(requestedGroup) ?? false;
+}
+
+export interface VisitSlot {
+  label: string;
+  iso: string;
+}
+
+/**
+ * Generates real, future visit slots in Asia/Karachi (UTC+5) strictly within the request deadline.
+ */
+export function getVisitTimeSlots(neededBy: NeededBy): VisitSlot[] {
+  const now = new Date();
+  const PKT_OFFSET_MS = 5 * 60 * 60 * 1000;
+  const nowPkt = new Date(now.getTime() + PKT_OFFSET_MS);
+
+  const year = nowPkt.getUTCFullYear();
+  const month = nowPkt.getUTCMonth();
+  const day = nowPkt.getUTCDate();
+
+  const makeSlot = (dayOffset: number, hour24: number, minute = 0): VisitSlot => {
+    const utcMs =
+      Date.UTC(year, month, day + dayOffset, hour24, minute, 0) - PKT_OFFSET_MS;
+    const h12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+    const ampm = hour24 < 12 ? "AM" : "PM";
+    const minStr = String(minute).padStart(2, "0");
+    const dayLabel =
+      dayOffset === 0
+        ? "Today"
+        : dayOffset === 1
+          ? "Tomorrow"
+          : new Date(utcMs).toLocaleDateString("en-PK", {
+              timeZone: "Asia/Karachi",
+              weekday: "short",
+              day: "numeric",
+              month: "short",
+            });
+    return {
+      label: `${dayLabel}, ${h12}:${minStr} ${ampm}`,
+      iso: new Date(utcMs).toISOString(),
+    };
+  };
+
+  const maxDayOffset =
+    neededBy === "Today" ? 0 : neededBy === "Tomorrow" ? 1 : 2;
+
+  const standardHours = [10, 12, 14, 16, 18, 20];
+  const slots: VisitSlot[] = [];
+
+  for (let d = 0; d <= maxDayOffset; d++) {
+    for (const h of standardHours) {
+      const slot = makeSlot(d, h, 0);
+      if (new Date(slot.iso).getTime() > now.getTime() + 15 * 60 * 1000) {
+        slots.push(slot);
+      }
+    }
+  }
+
+  // If it's late at night in Karachi and neededBy === "Today", offer remaining slots before midnight PKT
+  if (slots.length === 0 && neededBy === "Today") {
+    const nextHour = nowPkt.getUTCHours() + 1;
+    if (nextHour <= 23) {
+      slots.push(makeSlot(0, nextHour, 0));
+    }
+    const endOfTodaySlot = makeSlot(0, 23, 30);
+    if (
+      new Date(endOfTodaySlot.iso).getTime() > now.getTime() + 5 * 60 * 1000 &&
+      !slots.some((s) => s.iso === endOfTodaySlot.iso)
+    ) {
+      slots.push(endOfTodaySlot);
+    }
+  }
+
+  return slots;
 }
 
 export interface KarachiArea {
@@ -70,7 +148,7 @@ export function buildWhatsAppShareUrl(params: {
   shareUrl: string;
 }): string {
   const text = [
-    `Blood Request (${params.code}) — ${params.bloodGroup} ${params.component}`,
+    `[Demo] Blood Request (${params.code}) — ${params.bloodGroup} ${params.component}`,
     `Hospital: ${params.hospitalName} (${params.area}, Karachi)`,
     `Units needed: ${params.units} · Needed ${params.neededBy.toLowerCase()}`,
     `Offer a blood bank visit on Khidmat (no patient PII shared): ${params.shareUrl}`,

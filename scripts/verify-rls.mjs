@@ -114,23 +114,51 @@ async function main() {
     "Non-staff cannot publish blood requests via RPC"
   );
 
-  // 4. Donor offers a visit on a published request; requester cannot read donor_offers
+  // 4. Donor offers a visit via deadline-validated RPC; duplicate active offer is rejected; requester cannot read donor_offers
   const { data: pubReqs } = await donor1.client
     .from("blood_requests")
-    .select("id")
+    .select("id, needed_by")
     .eq("status", "published")
     .limit(1);
   const pubId = pubReqs?.[0]?.id;
   assert(Boolean(pubId), "Published requests are visible to donors");
 
-  const { data: offer, error: offerErr } = await donor1.client
-    .from("donor_offers")
-    .insert({ request_id: pubId, visit_time: "Today, 4:00 PM" })
-    .select("id, status")
-    .single();
+  // Past visit time must be rejected
+  const pastIso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const { error: pastVisitErr } = await donor1.client.rpc("submit_donor_offer", {
+    p_request_id: pubId,
+    p_visit_time: "Past time",
+    p_visit_at: pastIso,
+  });
   assert(
-    !offerErr && offer?.status === "pending_confirmation",
-    "Donor can offer a visit on a published request"
+    Boolean(pastVisitErr),
+    "Past visit time is rejected by submit_donor_offer"
+  );
+
+  // Valid future visit time succeeds
+  const validFutureIso = new Date(Date.now() + 20 * 60 * 1000).toISOString();
+  const { data: offerId, error: offerErr } = await donor1.client.rpc(
+    "submit_donor_offer",
+    {
+      p_request_id: pubId,
+      p_visit_time: "Today, soon",
+      p_visit_at: validFutureIso,
+    }
+  );
+  assert(
+    !offerErr && Boolean(offerId),
+    "Donor can offer a visit via submit_donor_offer"
+  );
+
+  // Duplicate active offer for same request by same donor must be rejected
+  const { error: dupErr } = await donor1.client.rpc("submit_donor_offer", {
+    p_request_id: pubId,
+    p_visit_time: "Today, duplicate",
+    p_visit_at: validFutureIso,
+  });
+  assert(
+    Boolean(dupErr),
+    "Duplicate active offer for same request is blocked by unique index"
   );
 
   const { data: reqSeesOffers } = await req1.client

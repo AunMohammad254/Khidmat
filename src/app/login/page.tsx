@@ -111,12 +111,33 @@ function LoginForm() {
     }
   }
 
-  function fillDemo(demoEmail: string, demoPassword: string, label: string) {
+  async function handleOneClickDemo(
+    demoEmail: string,
+    demoPassword: string,
+    label: string
+  ) {
     setMode("login");
     setEmail(demoEmail);
     setPassword(demoPassword);
     setError(null);
-    toast.info(`Filled ${label} account — tap Log in.`);
+    setLoading(true);
+
+    try {
+      const supabase = getSupabaseBrowser();
+      const { data, error: signInErr } =
+        await supabase.auth.signInWithPassword({
+          email: demoEmail,
+          password: demoPassword,
+        });
+      if (signInErr) throw signInErr;
+      if (!data.user) throw new Error("Could not log in.");
+      toast.dismiss();
+      toast.success(`Signed in as ${label}`);
+      await redirectAfterAuth(data.user.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Demo login failed.");
+      setLoading(false);
+    }
   }
 
   return (
@@ -134,8 +155,11 @@ function LoginForm() {
               <button
                 key={acc.email}
                 type="button"
-                onClick={() => fillDemo(acc.email, acc.password, acc.label)}
-                className="rounded-lg border border-[#CBD5E1] bg-white px-2 py-2 text-xs font-semibold text-[#132238] transition hover:border-[#A81632] hover:text-[#A81632]"
+                disabled={loading}
+                onClick={() =>
+                  handleOneClickDemo(acc.email, acc.password, acc.label)
+                }
+                className="rounded-lg border border-[#CBD5E1] bg-white px-2 py-2 text-xs font-semibold text-[#132238] transition hover:border-[#A81632] hover:text-[#A81632] disabled:opacity-50"
               >
                 {acc.label}
               </button>

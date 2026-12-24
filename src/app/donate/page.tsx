@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronDown,
@@ -28,6 +28,7 @@ import {
   buildWhatsAppShareUrl,
   canDonorHelp,
   DONOR_CAN_DONATE_TO,
+  getVisitTimeSlots,
   haversineKm,
   KARACHI_AREAS,
 } from "@/lib/blood";
@@ -35,7 +36,6 @@ import { getSupabaseBrowser } from "@/lib/supabase";
 import {
   BLOOD_GROUPS,
   formatBloodGroup,
-  VISIT_TIME_OPTIONS,
   type BloodGroup,
   type BloodRequest,
   type DonorOffer,
@@ -61,7 +61,8 @@ function DonateContent() {
     null
   );
   const [selectedOffer, setSelectedOffer] = useState<DonorOffer | null>(null);
-  const [visitTime, setVisitTime] = useState<string>(VISIT_TIME_OPTIONS[0]);
+  const [selectedSlotIso, setSelectedSlotIso] = useState<string>("");
+  const [rescheduleSlotIso, setRescheduleSlotIso] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,7 +82,7 @@ function DonateContent() {
 
       if (preselectedId) {
         const match = list.find((r) => r.id === preselectedId);
-        if (match) setSelectedRequest(match);
+        if (match) setSelectedRequest((prev) => prev ?? match);
       }
 
       if (uid) {
@@ -94,7 +95,11 @@ function DonateContent() {
           .order("created_at", { ascending: false });
 
         if (offerData) {
-          setMyOffers(offerData as unknown as DonorOffer[]);
+          const offers = offerData as unknown as DonorOffer[];
+          setMyOffers(offers);
+          setSelectedOffer((prev) =>
+            prev ? offers.find((o) => o.id === prev.id) ?? prev : null
+          );
         }
       }
     },
@@ -103,25 +108,74 @@ function DonateContent() {
 
   useEffect(() => {
     let active = true;
+    let currentUid: string | null = null;
+
     async function init() {
       try {
         const supabase = getSupabaseBrowser();
         const {
           data: { session },
         } = await supabase.auth.getSession();
-        const uid = session?.user.id ?? null;
+        currentUid = session?.user.id ?? null;
         if (!active) return;
-        setUserId(uid);
-        await loadData(uid);
+        setUserId(currentUid);
+        await loadData(currentUid);
       } finally {
         if (active) setLoading(false);
       }
     }
     init();
+
+    // Realtime automatic updates
+    const supabase = getSupabaseBrowser();
+    const channel = supabase
+      .channel("donate-live")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "blood_requests" },
+        () => loadData(currentUid)
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "donor_offers" },
+        () => loadData(currentUid)
+      )
+      .subscribe();
+
     return () => {
       active = false;
+      supabase.removeChannel(channel);
     };
   }, [loadData]);
+
+  const offerSlots = useMemo(
+    () => (selectedRequest ? getVisitTimeSlots(selectedRequest.needed_by) : []),
+    [selectedRequest]
+  );
+
+  useEffect(() => {
+    if (offerSlots.length > 0) {
+      setSelectedSlotIso(offerSlots[0].iso);
+    } else {
+      setSelectedSlotIso("");
+    }
+  }, [offerSlots]);
+
+  const rescheduleSlots = useMemo(
+    () =>
+      selectedOffer?.blood_requests
+        ? getVisitTimeSlots(selectedOffer.blood_requests.needed_by)
+        : [],
+    [selectedOffer]
+  );
+
+  useEffect(() => {
+    if (rescheduleSlots.length > 0) {
+      setRescheduleSlotIso(rescheduleSlots[0].iso);
+    } else {
+      setRescheduleSlotIso("");
+    }
+  }, [rescheduleSlots]);
 
   async function handleCopyShare(req: BloodRequest) {
     const url = `${window.location.origin}/share/${encodeURIComponent(req.code)}`;
@@ -160,27 +214,39 @@ function DonateContent() {
       return;
     }
 
+    const chosenSlot = offerSlots.find((s) => s.iso === selectedSlotIso);
+    if (!chosenSlot) {
+      setError("No valid future time slots remain before this deadline.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const supabase = getSupabaseBrowser();
-      const { data, error: insertErr } = await supabase
-        .from("donor_offers")
-        .insert({
-          request_id: selectedRequest.id,
-          visit_time: visitTime,
-        })
-        .select(
-          "id, request_id, donor_id, visit_time, status, created_at, blood_requests(id, code, hospital_id, blood_group, component, units, needed_by, status, hospitals(id, name, area, lat, lng, check_in_desk))"
-        )
-        .single();
+      const { data: newOfferId, error: rpcErr } = await supabase.rpc(
+        "submit_donor_offer",
+        {
+          p_request_id: selectedRequest.id,
+          p_visit_time: chosenSlot.label,
+          p_visit_at: chosenSlot.iso,
+        }
+      );
 
-      if (insertErr) throw insertErr;
+      if (rpcErr) throw rpcErr;
 
       toast.success("Visit offer sent to blood bank");
       await loadData(userId);
       setSelectedRequest(null);
-      if (data) {
-        setSelectedOffer(data as unknown as DonorOffer);
+
+      if (newOfferId) {
+        const { data: offerRow } = await supabase
+          .from("donor_offers")
+          .select(
+            "id, request_id, donor_id, visit_time, status, created_at, blood_requests(id, code, hospital_id, blood_group, component, units, needed_by, status, hospitals(id, name, area, lat, lng, check_in_desk))"
+          )
+          .eq("id", newOfferId)
+          .single();
+        if (offerRow) setSelectedOffer(offerRow as unknown as DonorOffer);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send offer.");
@@ -189,14 +255,48 @@ function DonateContent() {
     }
   }
 
+  async function handleReschedule(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedOffer) return;
+    setError(null);
+
+    const chosenSlot = rescheduleSlots.find((s) => s.iso === rescheduleSlotIso);
+    if (!chosenSlot) {
+      setError("Please select a valid future visit time.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const supabase = getSupabaseBrowser();
+      const { error: rpcErr } = await supabase.rpc("reschedule_donor_offer", {
+        p_offer_id: selectedOffer.id,
+        p_visit_time: chosenSlot.label,
+        p_visit_at: chosenSlot.iso,
+      });
+
+      if (rpcErr) throw rpcErr;
+
+      toast.success("Updated visit time sent for confirmation");
+      await loadData(userId);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not reschedule offer."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   if (loading) return <PageLoader message="Loading open requests..." />;
 
-  // SCREEN 07: Visit confirmed / Visit detail
+  // SCREEN 07: Visit confirmed / Reschedule form / Offer sent
   if (selectedOffer) {
     const req = selectedOffer.blood_requests;
     const isConfirmed =
       selectedOffer.status === "confirmed" ||
       selectedOffer.status === "completed";
+    const needsReschedule = selectedOffer.status === "reschedule_requested";
 
     return (
       <PageShell>
@@ -206,7 +306,9 @@ function DonateContent() {
               ? "Donation recorded"
               : isConfirmed
                 ? "Visit confirmed"
-                : "Offer sent"}
+                : needsReschedule
+                  ? "Choose another time"
+                  : "Offer sent"}
           </PageTitle>
 
           <div className="flex items-center justify-between">
@@ -220,8 +322,8 @@ function DonateContent() {
                   ? "Donation recorded"
                   : isConfirmed
                     ? "Appointment booked"
-                    : selectedOffer.status === "reschedule_requested"
-                      ? "Choose another time"
+                    : needsReschedule
+                      ? "Reschedule requested"
                       : "Pending confirmation"
               }
             />
@@ -247,13 +349,46 @@ function DonateContent() {
             />
           </div>
 
-          <SafetyBox>
-            {selectedOffer.status === "completed"
-              ? "Thank you. Blood bank staff have recorded your completed donation."
-              : isConfirmed
-                ? "Check in at the blood bank. Staff will review your health and decide whether you can donate."
-                : "Wait for the blood bank to confirm your visit before travelling."}
-          </SafetyBox>
+          {needsReschedule ? (
+            <form onSubmit={handleReschedule} className="space-y-4">
+              <SafetyBox>
+                The blood bank asked for another visit time. Choose an updated
+                slot below to send it back for confirmation.
+              </SafetyBox>
+
+              <FormField id="rescheduleSlot" label="New preferred visit time">
+                <Select
+                  id="rescheduleSlot"
+                  value={rescheduleSlotIso}
+                  onChange={(e) => setRescheduleSlotIso(e.target.value)}
+                >
+                  {rescheduleSlots.map((s) => (
+                    <option key={s.iso} value={s.iso}>
+                      {s.label}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+
+              {error && <AlertBox variant="error">{error}</AlertBox>}
+
+              <Button
+                type="submit"
+                loading={submitting}
+                loadingText="Updating time..."
+              >
+                Send updated visit time
+              </Button>
+            </form>
+          ) : (
+            <SafetyBox>
+              {selectedOffer.status === "completed"
+                ? "Thank you. Blood bank staff have recorded your completed donation."
+                : isConfirmed
+                  ? "Check in at the blood bank. Staff will review your health and decide whether you can donate."
+                  : "Wait for the blood bank to confirm your visit before travelling."}
+            </SafetyBox>
+          )}
 
           <p className="text-[13px] text-[#64748B]">
             Your personal details are hidden from the requester.
@@ -262,7 +397,10 @@ function DonateContent() {
           <Button
             type="button"
             variant="secondary"
-            onClick={() => setSelectedOffer(null)}
+            onClick={() => {
+              setSelectedOffer(null);
+              setError(null);
+            }}
           >
             Back to my visits
           </Button>
@@ -271,7 +409,7 @@ function DonateContent() {
     );
   }
 
-  // SCREEN 05: Offer a visit (+ Share on WhatsApp / Copy Link)
+  // SCREEN 05: Offer a visit (deadline-validated slots)
   if (selectedRequest) {
     return (
       <PageShell>
@@ -308,17 +446,25 @@ function DonateContent() {
           </div>
 
           <form onSubmit={handleSendOffer} className="space-y-4">
-            <FormField id="visitTime" label="Preferred visit time">
+            <FormField
+              id="visitTime"
+              label={`Preferred visit time (Karachi · within ${selectedRequest.needed_by.toLowerCase()})`}
+            >
               <Select
                 id="visitTime"
-                value={visitTime}
-                onChange={(e) => setVisitTime(e.target.value)}
+                value={selectedSlotIso}
+                onChange={(e) => setSelectedSlotIso(e.target.value)}
+                disabled={offerSlots.length === 0}
               >
-                {VISIT_TIME_OPTIONS.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
+                {offerSlots.length === 0 ? (
+                  <option value="">No slots remaining today</option>
+                ) : (
+                  offerSlots.map((slot) => (
+                    <option key={slot.iso} value={slot.iso}>
+                      {slot.label}
+                    </option>
+                  ))
+                )}
               </Select>
             </FormField>
 
@@ -331,6 +477,7 @@ function DonateContent() {
             <div className="space-y-2.5">
               <Button
                 type="submit"
+                disabled={offerSlots.length === 0}
                 loading={submitting}
                 loadingText="Sending offer..."
               >
@@ -371,7 +518,7 @@ function DonateContent() {
     );
   }
 
-  // SCREEN 04: Karachi Blood Radar + Compatibility Mode + Distance Sorting
+  // SCREEN 04: Karachi Blood Radar + RBC-only Compatibility Mode + Distance Sorting
   const selectedAreaObj =
     myArea !== "ALL"
       ? KARACHI_AREAS.find((a) => a.name === myArea) ?? null
@@ -393,7 +540,13 @@ function DonateContent() {
     .filter(({ req }) => {
       if (filterGroup !== "ALL") {
         if (compatibleMode) {
-          if (!canDonorHelp(filterGroup as BloodGroup, req.blood_group)) {
+          if (
+            !canDonorHelp(
+              filterGroup as BloodGroup,
+              req.blood_group,
+              req.component
+            )
+          ) {
             return false;
           }
         } else if (req.blood_group !== filterGroup) {
@@ -446,18 +599,20 @@ function DonateContent() {
           </FormField>
         </div>
 
-        {/* Compatibility Mode Toggle */}
+        {/* RBC-Only Compatibility Mode Toggle */}
         {filterGroup !== "ALL" && (
           <label className="flex cursor-pointer items-center justify-between gap-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-[13px]">
             <div>
               <p className="font-semibold text-[#132238]">
-                Show all requests {formatBloodGroup(filterGroup)} can donate to
+                Include compatible Red cell requests for{" "}
+                {formatBloodGroup(filterGroup)}
               </p>
               <p className="text-xs text-[#64748B]">
-                Matches{" "}
+                Red cells:{" "}
                 {DONOR_CAN_DONATE_TO[filterGroup as BloodGroup]
                   .map(formatBloodGroup)
-                  .join(", ")}
+                  .join(", ")}{" "}
+                · Platelets &amp; Plasma require exact group match.
               </p>
             </div>
             <input
@@ -509,9 +664,10 @@ function DonateContent() {
                         Needed {req.needed_by.toLowerCase()}
                         {compatibleMode &&
                           filterGroup !== "ALL" &&
+                          req.component === "Red cells" &&
                           req.blood_group !== filterGroup && (
                             <span className="ml-1.5 rounded bg-[#EFF4F9] px-1.5 py-0.5 text-[11px] font-semibold text-[#132238]">
-                              Compatible
+                              Red-cell compatible
                             </span>
                           )}
                       </p>
@@ -531,7 +687,7 @@ function DonateContent() {
             onClick={() => setShowMatrix((v) => !v)}
             className="flex w-full items-center justify-between px-3.5 py-3 text-[13px] font-semibold text-[#132238]"
           >
-            <span>Blood compatibility guide (red cells)</span>
+            <span>Red blood cell compatibility guide</span>
             {showMatrix ? (
               <ChevronUp className="h-4 w-4 text-[#64748B]" />
             ) : (
@@ -550,6 +706,10 @@ function DonateContent() {
                   </span>
                 </div>
               ))}
+              <p className="pt-1.5 text-[11px] text-[#64748B]">
+                Applies to Red cells only. Platelets and plasma follow separate
+                clinical rules verified by blood bank staff.
+              </p>
             </div>
           )}
         </div>

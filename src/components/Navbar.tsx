@@ -13,6 +13,7 @@ import {
   LogOut,
   MapPin,
   Menu,
+  UserCircle2,
   X,
 } from "lucide-react";
 import { getSupabaseBrowser } from "@/lib/supabase";
@@ -52,6 +53,7 @@ const NAV_ITEMS = [
 export const Navbar: React.FC = () => {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
+  const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
@@ -101,6 +103,7 @@ export const Navbar: React.FC = () => {
 
   useEffect(() => {
     setDesktopMenuOpen(false);
+    setMobileAccountOpen(false);
   }, [pathname]);
 
   async function handleLogout() {
@@ -110,6 +113,7 @@ export const Navbar: React.FC = () => {
       await supabase.auth.signOut();
       setProfile(null);
       setDesktopMenuOpen(false);
+      setMobileAccountOpen(false);
       router.replace("/login");
     } finally {
       setSigningOut(false);
@@ -118,7 +122,13 @@ export const Navbar: React.FC = () => {
 
   return (
     <>
-      {/* TOP BAR: Shared clean white + crimson identity; hamburger menu ONLY on desktop */}
+      {/* Persistent Demo Notice Banner */}
+      <div className="bg-[#132238] px-3 py-1.5 text-center text-[11px] font-medium text-slate-200">
+        Demo preview · Fictional Karachi hospitals &amp; sample requests · For
+        real emergencies, contact a hospital directly
+      </div>
+
+      {/* TOP BAR */}
       <header className="sticky top-0 z-50 border-b border-[#E2E8F0] bg-white">
         <div className="mx-auto flex h-14 md:h-16 max-w-md md:max-w-3xl items-center justify-between px-4 relative">
           <Link href="/" className="flex items-center gap-2">
@@ -128,13 +138,67 @@ export const Navbar: React.FC = () => {
             </span>
           </Link>
 
-          {/* Mobile right: Karachi pin (matches PDF header) */}
+          {/* Mobile right: Karachi pin + Profile/Account button (no hamburger!) */}
           <div className="md:hidden flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[#64748B]">
+            <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#64748B]">
               <MapPin className="h-3.5 w-3.5" />
               <span>Karachi</span>
             </span>
+
+            {profile ? (
+              <button
+                type="button"
+                onClick={() => setMobileAccountOpen((v) => !v)}
+                aria-label="Open account menu"
+                aria-expanded={mobileAccountOpen}
+                className="inline-flex h-8 items-center gap-1 rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 text-[11px] font-semibold text-[#132238]"
+              >
+                <UserCircle2 className="h-4 w-4 text-[#A81632]" />
+                <span>{ROLE_LABELS[profile.role].split(" ")[0]}</span>
+              </button>
+            ) : (
+              <Link
+                href="/login"
+                className="inline-flex h-8 items-center rounded-full border border-[#CBD5E1] bg-white px-3 text-[11px] font-semibold text-[#132238]"
+              >
+                Log in
+              </Link>
+            )}
           </div>
+
+          {/* Mobile Account Dropdown */}
+          {mobileAccountOpen && profile && (
+            <div className="md:hidden absolute right-4 top-[58px] w-60 rounded-xl border border-[#E2E8F0] bg-white p-2.5 shadow-lg animate-fadeIn z-50">
+              <div className="border-b border-[#E2E8F0] px-2.5 pb-2 mb-1.5">
+                <p className="text-sm font-bold text-[#132238]">
+                  {profile.full_name}
+                </p>
+                <p className="text-xs text-[#64748B]">
+                  {ROLE_LABELS[profile.role]}
+                </p>
+              </div>
+              <Link
+                href="/login"
+                className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-semibold text-[#132238] hover:bg-[#F8FAFC]"
+              >
+                <LogIn className="h-4 w-4 text-[#64748B]" />
+                <span>Switch account</span>
+              </Link>
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={signingOut}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-semibold text-[#A81632] hover:bg-[#FCEEF1] disabled:opacity-60"
+              >
+                {signingOut ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <LogOut className="h-4 w-4" />
+                )}
+                <span>{signingOut ? "Logging out..." : "Log out"}</span>
+              </button>
+            </div>
+          )}
 
           {/* Desktop right: Karachi + role pill + Hamburger Menu (ONLY on desktop) */}
           <div className="hidden md:flex items-center gap-3">
