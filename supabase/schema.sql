@@ -243,6 +243,14 @@ language sql stable security definer set search_path = public as $$
     and d.status in ('claimed', 'picked_up')
 $$;
 
+-- Explicitly grant Data API access (required when automatic exposure is off)
+grant usage on schema public to anon, authenticated;
+grant select on table public.areas to anon, authenticated;
+grant select on table public.profiles to authenticated;
+grant select, insert, update on table public.requests to authenticated;
+grant select on table public.donations to authenticated;
+grant select on table public.donation_private to authenticated;
+
 -- Restrict RPC execution to authenticated users only
 revoke all on function my_role() from public;
 grant execute on function my_role() to authenticated;
@@ -273,7 +281,11 @@ insert into areas (name, lat, lng) values
   ('Saddar', 24.86, 67.02),
   ('Clifton', 24.81, 67.03),
   ('Korangi', 24.83, 67.13),
-  ('Malir', 24.89, 67.20);
+  ('Malir', 24.89, 67.20)
+on conflict (name) do nothing;
+
+-- Refresh PostgREST schema cache
+notify pgrst, 'reload schema';
 
 -- After signing up your coordinator account in the app, promote it by running:
 -- update profiles set role = 'coordinator'
