@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Heart } from "lucide-react";
 import { AppShell, PageLoader, useRequireRole } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
@@ -12,6 +13,7 @@ import {
   FormField,
   InfoBox,
   Input,
+  MobileTabs,
   Select,
 } from "@/components/ui";
 import { getSupabaseBrowser } from "@/lib/supabase";
@@ -29,13 +31,14 @@ export default function DonatePage() {
   const { profile, loading: authLoading, error: authError } =
     useRequireRole("donor");
 
+  const [mobileTab, setMobileTab] = useState<"new" | "list">("new");
   const [areas, setAreas] = useState<Area[]>([]);
   const [donations, setDonations] = useState<Donation[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const [title, setTitle] = useState("");
-  const [servings, setServings] = useState("10");
+  const [servings, setServings] = useState("4");
   const [area, setArea] = useState("");
   const [pickupBy, setPickupBy] = useState(defaultPickupValue);
   const [pickupAddress, setPickupAddress] = useState("");
@@ -115,11 +118,12 @@ export default function DonatePage() {
       if (error) throw error;
 
       setTitle("");
-      setServings("10");
+      setServings("4");
       setPickupAddress("");
       setPickupBy(defaultPickupValue());
       setFormSuccess("Donation posted.");
       await loadData(true);
+      setMobileTab("list");
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Could not post donation."
@@ -132,7 +136,7 @@ export default function DonatePage() {
   if (authLoading) return <PageLoader message="Loading donor page..." />;
   if (authError || !profile) {
     return (
-      <div className="mx-auto max-w-[390px] p-4">
+      <div className="mx-auto max-w-md p-4">
         <AlertBox variant="error">
           {authError ?? "Unable to load donor page."}
         </AlertBox>
@@ -143,126 +147,170 @@ export default function DonatePage() {
   return (
     <AppShell
       profile={profile}
-      title="Donate food"
+      title={mobileTab === "new" ? "Share food" : "My donations"}
       subtitle="Post extra food with a pickup time."
     >
-      <Card>
-        <CardTitle>Post extra food</CardTitle>
+      <MobileTabs
+        tabs={[
+          { value: "new", label: "New donation" },
+          { value: "list", label: "My donations" },
+        ]}
+        active={mobileTab}
+        onChange={setMobileTab}
+      />
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          <FormField id="title" label="Food title">
-            <Input
-              id="title"
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Chicken biryani trays"
-            />
-          </FormField>
+      {/* New Donation Form */}
+      <div className={mobileTab === "new" ? "block" : "hidden md:block"}>
+        <Card>
+          <CardTitle className="hidden md:block">Post extra food</CardTitle>
 
-          <FormField id="servings" label="Servings">
-            <Input
-              id="servings"
-              type="number"
-              min={1}
-              required
-              value={servings}
-              onChange={(e) => setServings(e.target.value)}
-            />
-          </FormField>
+          <form onSubmit={handleSubmit} className="md:mt-4 space-y-4">
+            <FormField id="title" label="What are you sharing?">
+              <Input
+                id="title"
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Chicken biryani"
+              />
+            </FormField>
 
-          <FormField id="area" label="Area">
-            <Select
-              id="area"
-              required
-              value={area}
-              onChange={(e) => setArea(e.target.value)}
-            >
-              {areas.map((a) => (
-                <option key={a.name} value={a.name}>
-                  {a.name}
-                </option>
-              ))}
-            </Select>
-          </FormField>
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="col-span-1">
+                <FormField id="servings" label="Servings">
+                  <Input
+                    id="servings"
+                    type="number"
+                    min={1}
+                    required
+                    value={servings}
+                    onChange={(e) => setServings(e.target.value)}
+                  />
+                </FormField>
+              </div>
+              <div className="col-span-2">
+                <FormField id="area" label="Area">
+                  <Select
+                    id="area"
+                    required
+                    value={area}
+                    onChange={(e) => setArea(e.target.value)}
+                  >
+                    {areas.map((a) => (
+                      <option key={a.name} value={a.name}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              </div>
+            </div>
 
-          <FormField id="pickupBy" label="Pickup by">
-            <Input
-              id="pickupBy"
-              type="datetime-local"
-              required
-              value={pickupBy}
-              onChange={(e) => setPickupBy(e.target.value)}
-            />
-          </FormField>
+            <FormField id="pickupBy" label="Pick up by (Karachi time)">
+              <Input
+                id="pickupBy"
+                type="datetime-local"
+                required
+                value={pickupBy}
+                onChange={(e) => setPickupBy(e.target.value)}
+              />
+            </FormField>
 
-          <FormField id="pickupAddress" label="Pickup address">
-            <Input
-              id="pickupAddress"
-              type="text"
-              required
-              value={pickupAddress}
-              onChange={(e) => setPickupAddress(e.target.value)}
-              placeholder="House or flat, street, landmark"
-            />
-          </FormField>
+            <FormField id="pickupAddress" label="Pickup address">
+              <Input
+                id="pickupAddress"
+                type="text"
+                required
+                value={pickupAddress}
+                onChange={(e) => setPickupAddress(e.target.value)}
+                placeholder="Shop 7, Example Street"
+              />
+            </FormField>
 
-          <FormField id="contactPhone" label="Contact phone">
-            <Input
-              id="contactPhone"
-              type="tel"
-              required
-              value={contactPhone}
-              onChange={(e) => setContactPhone(e.target.value)}
-              placeholder="0300-1234567"
-            />
-          </FormField>
+            <FormField id="contactPhone" label="Contact number">
+              <Input
+                id="contactPhone"
+                type="tel"
+                required
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value)}
+                placeholder="0300-1234567"
+              />
+            </FormField>
 
-          {formError && <AlertBox variant="error">{formError}</AlertBox>}
-          {formSuccess && <AlertBox variant="success">{formSuccess}</AlertBox>}
+            <InfoBox withLock>
+              Only the coordinator and the volunteer who claims your pickup can
+              see your contact details.
+            </InfoBox>
 
-          <Button type="submit" loading={submitting} loadingText="Posting...">
-            Post food
-          </Button>
-        </form>
-      </Card>
+            {formError && <AlertBox variant="error">{formError}</AlertBox>}
+            {formSuccess && <AlertBox variant="success">{formSuccess}</AlertBox>}
 
-      <div className="flex items-center justify-between pt-2">
-        <CardTitle>My donations</CardTitle>
-        <button
-          type="button"
-          onClick={() => loadData(true)}
-          disabled={refreshing}
-          className="text-xs font-bold text-slate-500 dark:text-slate-400 underline underline-offset-2 hover:text-emerald-600 dark:hover:text-emerald-400 disabled:opacity-50"
-        >
-          {refreshing ? "Refreshing..." : "Refresh"}
-        </button>
+            <Button type="submit" loading={submitting} loadingText="Posting...">
+              Post donation →
+            </Button>
+          </form>
+        </Card>
       </div>
 
-      {loadingList ? (
-        <InfoBox>Loading donations...</InfoBox>
-      ) : donations.length === 0 ? (
-        <InfoBox>No donations yet</InfoBox>
-      ) : (
-        <div className="space-y-3">
-          {donations.map((d) => (
-            <Card key={d.id} className="space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <CardTitle>{d.title}</CardTitle>
-                <StatusBadge value={d.status} />
-              </div>
-
-              <p className="text-sm text-slate-600 dark:text-slate-400">
-                {d.servings} servings · {d.area} · Pickup by{" "}
-                {formatDateTime(d.pickup_by)}
-              </p>
-
-              <DeliverySteps status={d.status} />
-            </Card>
-          ))}
+      {/* My Donations List */}
+      <div className={mobileTab === "list" ? "block space-y-3" : "hidden md:block space-y-3"}>
+        <div className="flex items-center justify-between pt-2">
+          <CardTitle className="hidden md:block">My donations</CardTitle>
+          <span className="md:hidden text-xs font-semibold text-[#576661]">
+            {donations.length} donation{donations.length === 1 ? "" : "s"}
+          </span>
+          <button
+            type="button"
+            onClick={() => loadData(true)}
+            disabled={refreshing}
+            className="text-xs font-bold text-[#0B5D4B] md:text-slate-500 md:dark:text-slate-400 underline underline-offset-2 disabled:opacity-50"
+          >
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </button>
         </div>
-      )}
+
+        {loadingList ? (
+          <InfoBox>Loading donations...</InfoBox>
+        ) : donations.length === 0 ? (
+          <InfoBox>No donations yet</InfoBox>
+        ) : (
+          <div className="space-y-3">
+            {donations.map((d) => (
+              <Card key={d.id} className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#576661] md:text-slate-400">
+                    Donation #{d.id.slice(0, 4).toUpperCase()}
+                  </span>
+                  <StatusBadge value={d.status} />
+                </div>
+
+                <div>
+                  <CardTitle>{d.title}</CardTitle>
+                  <p className="mt-0.5 text-sm text-[#576661] md:text-slate-600 md:dark:text-slate-400">
+                    {d.servings} servings · {d.area} · By{" "}
+                    {formatDateTime(d.pickup_by)}
+                  </p>
+                </div>
+
+                <DeliverySteps status={d.status} />
+
+                {d.status === "delivered" && (
+                  <InfoBox>
+                    <div className="flex items-start gap-2">
+                      <Heart className="mt-0.5 h-4 w-4 shrink-0 text-[#0B5D4B] md:text-emerald-600" />
+                      <span>
+                        Your food has reached a family. Thank you for sharing!
+                      </span>
+                    </div>
+                  </InfoBox>
+                )}
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
     </AppShell>
   );
 }

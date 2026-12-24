@@ -6,7 +6,7 @@ import { Heart, HeartHandshake, ShieldCheck, Sparkles } from "lucide-react";
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 py-12 mt-auto">
+    <footer className="hidden md:block bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 py-12 mt-auto">
       <div className="max-w-6xl mx-auto px-4 grid grid-cols-1 md:grid-cols-12 gap-8 items-center justify-between">
         <div className="md:col-span-5 flex flex-col items-center md:items-start gap-2.5">
           <Link
@@ -35,19 +35,34 @@ export const Footer: React.FC = () => {
         </div>
 
         <div className="md:col-span-4 flex flex-wrap items-center justify-center md:justify-end gap-5 text-xs text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider">
-          <Link href="/" className="hover:text-emerald-600 dark:hover:text-emerald-400">
+          <Link
+            href="/"
+            className="hover:text-emerald-600 dark:hover:text-emerald-400"
+          >
             Home
           </Link>
-          <Link href="/donate" className="hover:text-emerald-600 dark:hover:text-emerald-400">
+          <Link
+            href="/donate"
+            className="hover:text-emerald-600 dark:hover:text-emerald-400"
+          >
             Donate
           </Link>
-          <Link href="/help" className="hover:text-emerald-600 dark:hover:text-emerald-400">
+          <Link
+            href="/help"
+            className="hover:text-emerald-600 dark:hover:text-emerald-400"
+          >
             Ask Help
           </Link>
-          <Link href="/volunteer" className="hover:text-emerald-600 dark:hover:text-emerald-400">
+          <Link
+            href="/volunteer"
+            className="hover:text-emerald-600 dark:hover:text-emerald-400"
+          >
             Volunteer
           </Link>
-          <Link href="/login" className="hover:text-emerald-600 dark:hover:text-emerald-400">
+          <Link
+            href="/login"
+            className="hover:text-emerald-600 dark:hover:text-emerald-400"
+          >
             Login
           </Link>
         </div>

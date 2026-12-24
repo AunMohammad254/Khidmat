@@ -136,39 +136,39 @@ function LoginForm() {
   }
 
   return (
-    <div className="relative flex flex-1 items-center justify-center bg-gradient-to-br from-slate-50 via-white to-emerald-50/30 dark:from-slate-950 dark:via-slate-900 dark:to-emerald-950/15 px-4 py-12 overflow-hidden animate-fadeIn">
-      <div className="pointer-events-none absolute top-10 right-10 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl" />
-      <div className="pointer-events-none absolute bottom-10 left-10 w-80 h-80 bg-teal-500/10 rounded-full blur-3xl" />
+    <div className="relative flex flex-1 items-start md:items-center justify-center bg-[#FBF9F4] md:bg-gradient-to-br md:from-slate-50 md:via-white md:to-emerald-50/30 md:dark:from-slate-950 md:dark:via-slate-900 md:dark:to-emerald-950/15 px-4 py-6 md:py-12 overflow-hidden animate-fadeIn">
+      <div className="hidden md:block pointer-events-none absolute top-10 right-10 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl" />
+      <div className="hidden md:block pointer-events-none absolute bottom-10 left-10 w-80 h-80 bg-teal-500/10 rounded-full blur-3xl" />
 
       <div className="relative z-10 w-full max-w-md">
-        <Card className="p-6 sm:p-8 shadow-xl">
+        <Card className="p-5 md:p-8 md:shadow-xl">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white text-xs font-bold transition mb-5"
+            className="hidden md:inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white text-xs font-bold transition mb-5"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Return Home</span>
           </Link>
 
-          <div className="text-center">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center shadow-lg shadow-emerald-600/25 mx-auto mb-3.5">
+          <div className="md:text-center">
+            <div className="hidden md:flex w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white items-center justify-center shadow-lg shadow-emerald-600/25 mx-auto mb-3.5">
               <HeartHandshake className="w-7 h-7" />
             </div>
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              {mode === "signup" ? "Join Khidmat" : "Welcome Back"}
+            <h1 className="font-editorial md:font-sans text-[26px] md:text-2xl font-bold md:font-black text-[#0B3D32] md:text-slate-900 md:dark:text-white tracking-tight">
+              {mode === "signup" ? "Join Khidmat" : "Welcome back"}
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-bold mt-1 uppercase tracking-wider">
+            <p className="text-xs text-[#576661] md:text-slate-500 md:dark:text-slate-400 font-semibold md:font-bold mt-1 md:uppercase md:tracking-wider">
               {mode === "signup"
-                ? "Create Your Welfare Account"
-                : "Access Your Role Dashboard"}
+                ? "Create your account to get started"
+                : "Sign in to your role workspace"}
             </p>
           </div>
 
-          {/* 1-Click Live Test Accounts (BloodMatch signature) */}
-          <div className="mt-6 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/25 p-3.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-900 dark:text-emerald-300 mb-2.5">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>1-Click Live Demo Accounts</span>
+          {/* 1-Click Live Test Accounts */}
+          <div className="mt-5 rounded-xl border border-[#D4E3DA] bg-[#E6EFEA] md:border-emerald-200/80 md:dark:border-emerald-900/50 md:bg-emerald-50/70 md:dark:bg-emerald-950/25 p-3">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#0B5D4B] md:text-emerald-900 md:dark:text-emerald-300 mb-2">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>1-Click Demo Accounts</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               {DEMO_ACCOUNTS.map((acc) => (
@@ -176,7 +176,7 @@ function LoginForm() {
                   key={acc.email}
                   type="button"
                   onClick={() => fillDemo(acc.email, acc.password, acc.label)}
-                  className="bg-white dark:bg-slate-800 hover:bg-emerald-600 dark:hover:bg-emerald-700 text-emerald-800 dark:text-emerald-300 hover:text-white border border-emerald-200 dark:border-slate-700 hover:border-transparent py-2 px-3 rounded-xl font-bold text-xs transition active:scale-95"
+                  className="bg-white md:dark:bg-slate-800 hover:bg-[#0B5D4B] md:hover:bg-emerald-600 text-[#0B3D32] md:text-emerald-800 md:dark:text-emerald-300 hover:text-white border border-[#D4DCD7] md:border-emerald-200 md:dark:border-slate-700 hover:border-transparent py-2 px-3 rounded-xl font-bold text-xs transition active:scale-95"
                 >
                   {acc.label}
                 </button>
@@ -184,8 +184,8 @@ function LoginForm() {
             </div>
           </div>
 
-          {/* Mode Toggle */}
-          <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+          {/* Segmented Mode Toggle */}
+          <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-[#E6EFEA] md:bg-slate-100 md:dark:bg-slate-800 p-1">
             <button
               type="button"
               onClick={() => {
@@ -194,8 +194,8 @@ function LoginForm() {
               }}
               className={`h-10 rounded-lg text-sm font-bold transition ${
                 mode === "login"
-                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
-                  : "text-slate-500 dark:text-slate-400"
+                  ? "bg-white md:dark:bg-slate-900 text-[#0B5D4B] md:text-slate-900 md:dark:text-white shadow-xs"
+                  : "text-[#4D635B] md:text-slate-500 md:dark:text-slate-400"
               }`}
             >
               Log in
@@ -208,8 +208,8 @@ function LoginForm() {
               }}
               className={`h-10 rounded-lg text-sm font-bold transition ${
                 mode === "signup"
-                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
-                  : "text-slate-500 dark:text-slate-400"
+                  ? "bg-white md:dark:bg-slate-900 text-[#0B5D4B] md:text-slate-900 md:dark:text-white shadow-xs"
+                  : "text-[#4D635B] md:text-slate-500 md:dark:text-slate-400"
               }`}
             >
               Sign up
@@ -230,12 +230,12 @@ function LoginForm() {
                           onClick={() => setRole(opt.value)}
                           className={`w-full rounded-xl border px-3.5 py-2.5 text-left transition ${
                             selected
-                              ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100"
-                              : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                              ? "border-[#0B5D4B] bg-[#E6EFEA] text-[#0B3D32] md:border-emerald-600 md:bg-emerald-50 md:dark:bg-emerald-950/40 md:text-emerald-950 md:dark:text-emerald-100"
+                              : "border-[#D7DDD9] bg-white text-[#0B3D32] md:border-slate-200 md:dark:border-slate-700 md:bg-white md:dark:bg-slate-800/60 md:text-slate-800 md:dark:text-slate-200"
                           }`}
                         >
                           <p className="text-sm font-bold">{opt.label}</p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                          <p className="text-xs text-[#576661] md:text-slate-500 md:dark:text-slate-400">
                             {opt.desc}
                           </p>
                         </button>
@@ -299,7 +299,7 @@ function LoginForm() {
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-600 p-1"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#576661] md:text-slate-400 hover:text-[#0B5D4B] p-1"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" />

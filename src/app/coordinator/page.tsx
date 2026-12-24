@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Clock, Sparkles, Users } from "lucide-react";
 import { AppShell, PageLoader, useRequireRole } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
@@ -11,6 +12,7 @@ import {
   DeliverySteps,
   FormField,
   InfoBox,
+  MobileTabs,
   Select,
 } from "@/components/ui";
 import { getSupabaseBrowser } from "@/lib/supabase";
@@ -25,6 +27,7 @@ export default function CoordinatorPage() {
   const { profile, loading: authLoading, error: authError } =
     useRequireRole("coordinator");
 
+  const [mobileTab, setMobileTab] = useState<"food" | "medical">("food");
   const [donations, setDonations] = useState<Donation[]>([]);
   const [foodRequests, setFoodRequests] = useState<HelpRequest[]>([]);
   const [medicalRequests, setMedicalRequests] = useState<HelpRequest[]>([]);
@@ -207,7 +210,7 @@ export default function CoordinatorPage() {
   }
   if (authError || !profile) {
     return (
-      <div className="mx-auto max-w-[390px] p-4">
+      <div className="mx-auto max-w-md p-4">
         <AlertBox variant="error">
           {authError ?? "Unable to load coordinator page."}
         </AlertBox>
@@ -224,11 +227,20 @@ export default function CoordinatorPage() {
   return (
     <AppShell
       profile={profile}
-      title="Coordinator"
+      title="Match meals"
       subtitle="Match donations to food requests and close medical requests."
     >
+      <MobileTabs
+        tabs={[
+          { value: "food", label: "Food matches" },
+          { value: "medical", label: "Medical" },
+        ]}
+        active={mobileTab}
+        onChange={setMobileTab}
+      />
+
       <div className="flex items-center justify-between">
-        <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
+        <p className="text-xs font-bold text-[#576661] md:text-slate-500 md:dark:text-slate-400">
           {foodRequests.length} open food · {medicalRequests.length} open
           medical
         </p>
@@ -236,7 +248,7 @@ export default function CoordinatorPage() {
           type="button"
           onClick={() => loadData(true)}
           disabled={refreshing}
-          className="text-xs font-bold text-slate-500 dark:text-slate-400 underline underline-offset-2 hover:text-emerald-600 dark:hover:text-emerald-400 disabled:opacity-50"
+          className="text-xs font-bold text-[#0B5D4B] md:text-slate-500 md:dark:text-slate-400 underline underline-offset-2 disabled:opacity-50"
         >
           {refreshing ? "Refreshing..." : "Refresh"}
         </button>
@@ -245,204 +257,245 @@ export default function CoordinatorPage() {
       {errorBanner && <AlertBox variant="error">{errorBanner}</AlertBox>}
       {successBanner && <AlertBox variant="success">{successBanner}</AlertBox>}
 
-      {/* Unmatched Food Donations */}
-      <CardTitle>Unmatched donations ({unmatchedDonations.length})</CardTitle>
+      {/* Food Matches */}
+      <div className={mobileTab === "food" ? "block space-y-3" : "hidden md:block space-y-3"}>
+        <CardTitle className="hidden md:block">
+          Unmatched donations ({unmatchedDonations.length})
+        </CardTitle>
 
-      {loadingList ? (
-        <InfoBox>Loading donations...</InfoBox>
-      ) : unmatchedDonations.length === 0 ? (
-        <InfoBox>No unmatched donations right now.</InfoBox>
-      ) : (
-        <div className="space-y-3">
-          {unmatchedDonations.map((d) => {
-            const suggestion = suggestions[d.id];
-            const noMatch = noMatchMessage[d.id];
-            const isSuggesting = suggestingId === d.id;
-            const isConfirming = confirmingId === d.id;
-            const selectedManual =
-              manualSelection[d.id] ?? foodRequests[0]?.id ?? "";
+        {loadingList ? (
+          <InfoBox>Loading donations...</InfoBox>
+        ) : unmatchedDonations.length === 0 ? (
+          <InfoBox>No unmatched donations right now.</InfoBox>
+        ) : (
+          <div className="space-y-3">
+            {unmatchedDonations.map((d) => {
+              const suggestion = suggestions[d.id];
+              const noMatch = noMatchMessage[d.id];
+              const isSuggesting = suggestingId === d.id;
+              const isConfirming = confirmingId === d.id;
+              const selectedManual =
+                manualSelection[d.id] ?? foodRequests[0]?.id ?? "";
 
-            return (
-              <Card key={d.id} className="space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <CardTitle>{d.title}</CardTitle>
-                  <StatusBadge value={d.status} />
-                </div>
+              return (
+                <Card key={d.id} className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#576661] md:text-slate-400">
+                      Donation #{d.id.slice(0, 4).toUpperCase()}
+                    </span>
+                    <StatusBadge value={d.status} />
+                  </div>
 
-                <p className="text-sm text-slate-600 dark:text-slate-400">
-                  {d.servings} servings · {d.area} · By{" "}
-                  {formatDateTime(d.pickup_by)}
-                </p>
-
-                <Button
-                  type="button"
-                  loading={isSuggesting}
-                  loadingText="Finding match..."
-                  onClick={() => handleSuggestMatch(d.id)}
-                >
-                  Suggest match
-                </Button>
-
-                {noMatch && <InfoBox>{noMatch}</InfoBox>}
-
-                {suggestion && (
-                  <InfoBox className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                        {suggestion.isFallback
-                          ? "Nearest match"
-                          : "Suggested match"}
-                      </span>
-                      <StatusBadge value={suggestion.urgency} />
-                    </div>
-
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">
-                      {suggestion.area} · {suggestion.distanceKm} km away ·
-                      Household of {suggestion.householdSize}
+                  <div>
+                    <CardTitle>{d.title}</CardTitle>
+                    <p className="mt-0.5 text-sm text-[#576661] md:text-slate-600 md:dark:text-slate-400">
+                      {d.servings} servings · {d.area}
                     </p>
-                    <p className="text-sm text-slate-600 dark:text-slate-400">
-                      {suggestion.reason}
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-[#576661] md:text-slate-500">
+                      <Clock className="h-3.5 w-3.5" />
+                      <span>Pick up by {formatDateTime(d.pickup_by)}</span>
                     </p>
+                  </div>
 
+                  {!suggestion && (
                     <Button
                       type="button"
-                      loading={isConfirming}
-                      loadingText="Confirming..."
-                      onClick={() =>
-                        handleConfirmMatch(d.id, suggestion.requestId)
-                      }
+                      loading={isSuggesting}
+                      loadingText="Finding match..."
+                      onClick={() => handleSuggestMatch(d.id)}
                     >
-                      Confirm match
+                      Suggest match
                     </Button>
-                  </InfoBox>
-                )}
+                  )}
 
-                {foodRequests.length > 0 ? (
-                  <div className="space-y-2 border-t border-slate-200 dark:border-slate-700 pt-3">
-                    <FormField
-                      id={`manual-${d.id}`}
-                      label="Or pick a request manually"
-                    >
-                      <Select
-                        id={`manual-${d.id}`}
-                        value={selectedManual}
-                        onChange={(e) =>
-                          setManualSelection((prev) => ({
-                            ...prev,
-                            [d.id]: e.target.value,
-                          }))
+                  {noMatch && <InfoBox>{noMatch}</InfoBox>}
+
+                  {suggestion && (
+                    <div className="space-y-3">
+                      <InfoBox className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-[#0B5D4B] md:text-emerald-700 md:dark:text-emerald-400">
+                            <Sparkles className="h-3.5 w-3.5" />
+                            <span>
+                              {suggestion.isFallback
+                                ? "Nearest match"
+                                : "Gemini match"}
+                            </span>
+                          </span>
+                          <StatusBadge value={suggestion.urgency} />
+                        </div>
+
+                        <p className="text-base font-bold text-[#0B3D32] md:text-slate-900 md:dark:text-white">
+                          {suggestion.area}
+                        </p>
+                        <p className="flex items-center gap-1.5 text-xs text-[#576661] md:text-slate-600 md:dark:text-slate-300">
+                          <Users className="h-3.5 w-3.5" />
+                          <span>
+                            {suggestion.householdSize} people · About{" "}
+                            {suggestion.distanceKm} km away
+                          </span>
+                        </p>
+                        <p className="pt-1 text-sm text-[#0B3D32] md:text-slate-700 md:dark:text-slate-200">
+                          {suggestion.reason}
+                        </p>
+                        <p className="text-[11px] text-[#576661] md:text-slate-500">
+                          Distance is estimated between areas.
+                        </p>
+                      </InfoBox>
+
+                      <Button
+                        type="button"
+                        loading={isConfirming}
+                        loadingText="Confirming..."
+                        onClick={() =>
+                          handleConfirmMatch(d.id, suggestion.requestId)
                         }
                       >
-                        {foodRequests.map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r.area} · Household of {r.household_size} (
-                            {r.urgency})
-                          </option>
-                        ))}
-                      </Select>
-                    </FormField>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={!selectedManual}
-                      loading={isConfirming}
-                      loadingText="Confirming..."
-                      onClick={() => handleConfirmMatch(d.id, selectedManual)}
-                    >
-                      Confirm manual match
-                    </Button>
-                  </div>
-                ) : (
-                  !noMatch && <InfoBox>No suitable request</InfoBox>
-                )}
-              </Card>
-            );
-          })}
-        </div>
-      )}
+                        Confirm match ✓
+                      </Button>
 
-      {/* Medical Help Requests */}
-      <div className="pt-2">
-        <CardTitle>Medical requests ({medicalRequests.length})</CardTitle>
-      </div>
-
-      {loadingList ? (
-        <InfoBox>Loading medical requests...</InfoBox>
-      ) : medicalRequests.length === 0 ? (
-        <InfoBox>No open medical requests.</InfoBox>
-      ) : (
-        <div className="space-y-3">
-          {medicalRequests.map((r) => {
-            const isClosing = closingId === r.id;
-            return (
-              <Card key={r.id} className="space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <CardTitle>
-                    {r.profiles?.full_name || "Family"} · {r.area}
-                  </CardTitle>
-                  <StatusBadge value={r.urgency} />
-                </div>
-
-                <p className="text-sm text-slate-600 dark:text-slate-400">
-                  Household of {r.household_size} ·{" "}
-                  {formatDateTime(r.created_at)}
-                </p>
-
-                <InfoBox className="space-y-1">
-                  <p>{r.address}</p>
-                  {r.profiles?.phone && (
-                    <p>
-                      Phone:{" "}
-                      <a
-                        href={`tel:${r.profiles.phone}`}
-                        className="font-bold text-emerald-700 dark:text-emerald-400 underline"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSuggestions((prev) => {
+                            const next = { ...prev };
+                            delete next[d.id];
+                            return next;
+                          })
+                        }
+                        className="w-full py-1 text-center text-xs font-bold text-[#0B5D4B] md:text-slate-500 underline underline-offset-2"
                       >
-                        {r.profiles.phone}
-                      </a>
-                    </p>
+                        Decide later
+                      </button>
+                    </div>
                   )}
-                  {r.note && <p>Note: {r.note}</p>}
-                </InfoBox>
 
-                <Button
-                  type="button"
-                  variant="secondary"
-                  loading={isClosing}
-                  loadingText="Closing..."
-                  onClick={() => handleCloseMedical(r.id)}
-                >
-                  Mark closed
-                </Button>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+                  {foodRequests.length > 0 ? (
+                    <div className="space-y-2 border-t border-[#EAE5DC] md:border-slate-200 md:dark:border-slate-700 pt-3">
+                      <FormField
+                        id={`manual-${d.id}`}
+                        label="Or pick a request manually"
+                      >
+                        <Select
+                          id={`manual-${d.id}`}
+                          value={selectedManual}
+                          onChange={(e) =>
+                            setManualSelection((prev) => ({
+                              ...prev,
+                              [d.id]: e.target.value,
+                            }))
+                          }
+                        >
+                          {foodRequests.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.area} · Household of {r.household_size} (
+                              {r.urgency})
+                            </option>
+                          ))}
+                        </Select>
+                      </FormField>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={!selectedManual}
+                        loading={isConfirming}
+                        loadingText="Confirming..."
+                        onClick={() => handleConfirmMatch(d.id, selectedManual)}
+                      >
+                        Confirm manual match
+                      </Button>
+                    </div>
+                  ) : (
+                    !noMatch && <InfoBox>No suitable request</InfoBox>
+                  )}
+                </Card>
+              );
+            })}
+          </div>
+        )}
 
-      {/* Matched & Delivered */}
-      {matchedDonations.length > 0 && (
-        <>
-          <div className="pt-2">
+        {matchedDonations.length > 0 && (
+          <div className="pt-3 space-y-3">
             <CardTitle>
               Matched and delivered ({matchedDonations.length})
             </CardTitle>
-          </div>
-          <div className="space-y-3">
             {matchedDonations.map((d) => (
               <Card key={d.id} className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <CardTitle>{d.title}</CardTitle>
                   <StatusBadge value={d.status} />
                 </div>
-                <p className="text-sm text-slate-600 dark:text-slate-400">
+                <p className="text-sm text-[#576661] md:text-slate-600 md:dark:text-slate-400">
                   {d.servings} servings · {d.area}
                 </p>
                 <DeliverySteps status={d.status} />
               </Card>
             ))}
           </div>
-        </>
-      )}
+        )}
+      </div>
+
+      {/* Medical Help Requests */}
+      <div className={mobileTab === "medical" ? "block space-y-3" : "hidden md:block space-y-3"}>
+        <div className="pt-2">
+          <CardTitle className="hidden md:block">
+            Medical requests ({medicalRequests.length})
+          </CardTitle>
+        </div>
+
+        {loadingList ? (
+          <InfoBox>Loading medical requests...</InfoBox>
+        ) : medicalRequests.length === 0 ? (
+          <InfoBox>No open medical requests.</InfoBox>
+        ) : (
+          <div className="space-y-3">
+            {medicalRequests.map((r) => {
+              const isClosing = closingId === r.id;
+              return (
+                <Card key={r.id} className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <CardTitle>
+                      {r.profiles?.full_name || "Family"} · {r.area}
+                    </CardTitle>
+                    <StatusBadge value={r.urgency} />
+                  </div>
+
+                  <p className="text-sm text-[#576661] md:text-slate-600 md:dark:text-slate-400">
+                    Household of {r.household_size} ·{" "}
+                    {formatDateTime(r.created_at)}
+                  </p>
+
+                  <InfoBox className="space-y-1">
+                    <p>{r.address}</p>
+                    {r.profiles?.phone && (
+                      <p>
+                        Phone:{" "}
+                        <a
+                          href={`tel:${r.profiles.phone}`}
+                          className="font-bold text-[#0B5D4B] md:text-emerald-700 md:dark:text-emerald-400 underline"
+                        >
+                          {r.profiles.phone}
+                        </a>
+                      </p>
+                    )}
+                    {r.note && <p>Note: {r.note}</p>}
+                  </InfoBox>
+
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    loading={isClosing}
+                    loadingText="Closing..."
+                    onClick={() => handleCloseMedical(r.id)}
+                  >
+                    Mark closed
+                  </Button>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </AppShell>
   );
 }
