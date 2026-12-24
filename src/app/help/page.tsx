@@ -147,10 +147,10 @@ export default function HelpPage() {
               <button
                 type="button"
                 onClick={() => setKind("food")}
-                className={`h-[46px] rounded-[10px] border text-[14px] font-medium transition ${
+                className={`h-[46px] rounded-xl border text-sm font-bold transition ${
                   kind === "food"
-                    ? "border-[#1f2937] bg-[#1f2937] text-[#ffffff]"
-                    : "border-[#d5dde5] bg-[#ffffff] text-[#111827] hover:bg-[#f3f4f6]"
+                    ? "border-emerald-600 bg-emerald-600 text-white"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
                 }`}
               >
                 Food
@@ -158,10 +158,10 @@ export default function HelpPage() {
               <button
                 type="button"
                 onClick={() => setKind("medical")}
-                className={`h-[46px] rounded-[10px] border text-[14px] font-medium transition ${
+                className={`h-[46px] rounded-xl border text-sm font-bold transition ${
                   kind === "medical"
-                    ? "border-[#1f2937] bg-[#1f2937] text-[#ffffff]"
-                    : "border-[#d5dde5] bg-[#ffffff] text-[#111827] hover:bg-[#f3f4f6]"
+                    ? "border-emerald-600 bg-emerald-600 text-white"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
                 }`}
               >
                 Medical
@@ -211,10 +211,10 @@ export default function HelpPage() {
               <button
                 type="button"
                 onClick={() => setUrgency("normal")}
-                className={`h-[46px] rounded-[10px] border text-[14px] font-medium transition ${
+                className={`h-[46px] rounded-xl border text-sm font-bold transition ${
                   urgency === "normal"
-                    ? "border-[#1f2937] bg-[#1f2937] text-[#ffffff]"
-                    : "border-[#d5dde5] bg-[#ffffff] text-[#111827] hover:bg-[#f3f4f6]"
+                    ? "border-emerald-600 bg-emerald-600 text-white"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
                 }`}
               >
                 Normal
@@ -222,10 +222,10 @@ export default function HelpPage() {
               <button
                 type="button"
                 onClick={() => setUrgency("urgent")}
-                className={`h-[46px] rounded-[10px] border text-[14px] font-medium transition ${
+                className={`h-[46px] rounded-xl border text-sm font-bold transition ${
                   urgency === "urgent"
-                    ? "border-[#1f2937] bg-[#1f2937] text-[#ffffff]"
-                    : "border-[#d5dde5] bg-[#ffffff] text-[#111827] hover:bg-[#f3f4f6]"
+                    ? "border-rose-600 bg-rose-600 text-white"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
                 }`}
               >
                 Urgent
@@ -266,7 +266,7 @@ export default function HelpPage() {
           type="button"
           onClick={() => loadData(true)}
           disabled={refreshing}
-          className="text-[13px] font-medium text-[#4b5563] underline underline-offset-2 hover:text-[#111827] disabled:opacity-50"
+          className="text-xs font-bold text-slate-500 dark:text-slate-400 underline underline-offset-2 hover:text-emerald-600 dark:hover:text-emerald-400 disabled:opacity-50"
         >
           {refreshing ? "Refreshing..." : "Refresh"}
         </button>
@@ -288,7 +288,7 @@ export default function HelpPage() {
                 </div>
               </div>
 
-              <p className="text-[14px] text-[#4b5563]">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
                 Household of {r.household_size} · {r.area} ·{" "}
                 {formatDateTime(r.created_at)}
               </p>

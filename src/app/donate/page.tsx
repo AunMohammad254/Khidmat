@@ -234,7 +234,7 @@ export default function DonatePage() {
           type="button"
           onClick={() => loadData(true)}
           disabled={refreshing}
-          className="text-[13px] font-medium text-[#4b5563] underline underline-offset-2 hover:text-[#111827] disabled:opacity-50"
+          className="text-xs font-bold text-slate-500 dark:text-slate-400 underline underline-offset-2 hover:text-emerald-600 dark:hover:text-emerald-400 disabled:opacity-50"
         >
           {refreshing ? "Refreshing..." : "Refresh"}
         </button>
@@ -253,7 +253,7 @@ export default function DonatePage() {
                 <StatusBadge value={d.status} />
               </div>
 
-              <p className="text-[14px] text-[#4b5563]">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
                 {d.servings} servings · {d.area} · Pickup by{" "}
                 {formatDateTime(d.pickup_by)}
               </p>

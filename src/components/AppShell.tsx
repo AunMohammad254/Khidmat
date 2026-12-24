@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import {
@@ -82,49 +81,21 @@ export function AppShell({
   subtitle?: string;
   children: React.ReactNode;
 }) {
-  const router = useRouter();
-  const [signingOut, setSigningOut] = useState(false);
-
-  async function handleSignOut() {
-    setSigningOut(true);
-    try {
-      const supabase = getSupabaseBrowser();
-      await supabase.auth.signOut();
-    } finally {
-      router.replace("/login");
-    }
-  }
-
   return (
-    <div className="min-h-screen bg-[#ffffff] text-[#111827]">
-      <header className="sticky top-0 z-20 border-b border-[#d5dde5] bg-[#ffffff]">
-        <div className="mx-auto flex max-w-[390px] items-center justify-between px-4 py-3">
-          <Link href="/" className="leading-tight">
-            <p className="text-[16px] font-semibold text-[#111827]">Khidmat</p>
-            <p className="text-[12px] text-[#4b5563]">
-              {ROLE_LABELS[profile.role]}
-            </p>
-          </Link>
-
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={signingOut}
-            className="inline-flex h-[36px] items-center gap-1.5 rounded-[10px] border border-[#d5dde5] bg-[#ffffff] px-3 text-[13px] font-medium text-[#111827] transition hover:bg-[#f3f4f6] disabled:opacity-50"
-          >
-            {signingOut && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            <span>{signingOut ? "Logging out..." : "Log out"}</span>
-          </button>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-[390px] px-4 py-6 pb-16">
-        <div className="mb-5">
-          <h1 className="text-[28px] font-semibold leading-[1.2] tracking-tight text-[#111827]">
+    <div className="relative flex-1 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-emerald-500/10 via-teal-500/5 to-transparent" />
+      <main className="relative mx-auto max-w-xl px-4 py-8 pb-16 animate-fadeIn">
+        <div className="mb-6">
+          <span className="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/50 px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-emerald-700 dark:text-emerald-300">
+            {ROLE_LABELS[profile.role]} Workspace
+          </span>
+          <h1 className="mt-2.5 text-3xl font-black tracking-tight text-slate-900 dark:text-white">
             {title}
           </h1>
           {subtitle && (
-            <p className="mt-1.5 text-[14px] text-[#4b5563]">{subtitle}</p>
+            <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-400">
+              {subtitle}
+            </p>
           )}
         </div>
         <div className="space-y-4">{children}</div>
@@ -135,9 +106,9 @@ export function AppShell({
 
 export function PageLoader({ message = "Loading..." }: { message?: string }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#ffffff] px-4 text-[#4b5563]">
-      <Loader2 className="h-6 w-6 animate-spin text-[#1f2937]" />
-      <p className="text-[14px]">{message}</p>
+    <div className="flex flex-1 min-h-[60vh] flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-950 px-4 text-slate-600 dark:text-slate-400">
+      <Loader2 className="h-7 w-7 animate-spin text-emerald-600" />
+      <p className="text-sm font-semibold">{message}</p>
     </div>
   );
 }

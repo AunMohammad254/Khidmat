@@ -3,6 +3,14 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import {
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  HeartHandshake,
+  Sparkles,
+} from "lucide-react";
+import { toast } from "sonner";
 import { PageLoader } from "@/components/AppShell";
 import { AlertBox, Button, Card, FormField, Input } from "@/components/ui";
 import { getSupabaseBrowser } from "@/lib/supabase";
@@ -20,6 +28,17 @@ const ROLE_OPTIONS: { value: SignupRole; label: string; desc: string }[] = [
   },
 ];
 
+const DEMO_ACCOUNTS = [
+  { label: "Donor", email: "donor@khidmat.pk", password: "secret123" },
+  { label: "Volunteer", email: "volunteer@khidmat.pk", password: "secret123" },
+  { label: "Family", email: "family@khidmat.pk", password: "secret123" },
+  {
+    label: "Coordinator",
+    email: "coordinator@khidmat.pk",
+    password: "secret123",
+  },
+];
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -31,6 +50,7 @@ function LoginForm() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,7 +83,7 @@ function LoginForm() {
         }
 
         const { data, error: signUpErr } = await supabase.auth.signUp({
-          email: email.trim(),
+          email: email.trim().toLowerCase(),
           password,
           options: {
             data: {
@@ -84,11 +104,12 @@ function LoginForm() {
           );
         }
 
+        toast.success("Account created!");
         await redirectToRole(data.user.id);
       } else {
         const { data, error: signInErr } =
           await supabase.auth.signInWithPassword({
-            email: email.trim(),
+            email: email.trim().toLowerCase(),
             password,
           });
 
@@ -97,6 +118,7 @@ function LoginForm() {
           throw new Error("Could not log in. Please try again.");
         }
 
+        toast.success("Logged in!");
         await redirectToRole(data.user.id);
       }
     } catch (err) {
@@ -105,37 +127,75 @@ function LoginForm() {
     }
   }
 
+  function fillDemo(demoEmail: string, demoPassword: string, label: string) {
+    setMode("login");
+    setEmail(demoEmail);
+    setPassword(demoPassword);
+    setError(null);
+    toast.info(`Filled ${label} demo credentials — tap Log in.`);
+  }
+
   return (
-    <div className="min-h-screen bg-[#ffffff] text-[#111827]">
-      <main className="mx-auto max-w-[390px] px-4 py-8">
-        <Link
-          href="/"
-          className="inline-block text-[14px] font-semibold text-[#111827]"
-        >
-          Khidmat
-        </Link>
+    <div className="relative flex flex-1 items-center justify-center bg-gradient-to-br from-slate-50 via-white to-emerald-50/30 dark:from-slate-950 dark:via-slate-900 dark:to-emerald-950/15 px-4 py-12 overflow-hidden animate-fadeIn">
+      <div className="pointer-events-none absolute top-10 right-10 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl" />
+      <div className="pointer-events-none absolute bottom-10 left-10 w-80 h-80 bg-teal-500/10 rounded-full blur-3xl" />
 
-        <h1 className="mt-4 text-[28px] font-semibold leading-[1.2] tracking-tight text-[#111827]">
-          {mode === "signup" ? "Create account" : "Log in"}
-        </h1>
-        <p className="mt-1.5 text-[14px] text-[#4b5563]">
-          {mode === "signup"
-            ? "Choose your role to get started."
-            : "Sign in to continue to your page."}
-        </p>
+      <div className="relative z-10 w-full max-w-md">
+        <Card className="p-6 sm:p-8 shadow-xl">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white text-xs font-bold transition mb-5"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Return Home</span>
+          </Link>
 
-        <Card className="mt-5">
-          <div className="grid grid-cols-2 gap-1 rounded-[10px] bg-[#f3f4f6] p-1">
+          <div className="text-center">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center shadow-lg shadow-emerald-600/25 mx-auto mb-3.5">
+              <HeartHandshake className="w-7 h-7" />
+            </div>
+            <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+              {mode === "signup" ? "Join Khidmat" : "Welcome Back"}
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-bold mt-1 uppercase tracking-wider">
+              {mode === "signup"
+                ? "Create Your Welfare Account"
+                : "Access Your Role Dashboard"}
+            </p>
+          </div>
+
+          {/* 1-Click Live Test Accounts (BloodMatch signature) */}
+          <div className="mt-6 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/25 p-3.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-900 dark:text-emerald-300 mb-2.5">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>1-Click Live Demo Accounts</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {DEMO_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.email}
+                  type="button"
+                  onClick={() => fillDemo(acc.email, acc.password, acc.label)}
+                  className="bg-white dark:bg-slate-800 hover:bg-emerald-600 dark:hover:bg-emerald-700 text-emerald-800 dark:text-emerald-300 hover:text-white border border-emerald-200 dark:border-slate-700 hover:border-transparent py-2 px-3 rounded-xl font-bold text-xs transition active:scale-95"
+                >
+                  {acc.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Mode Toggle */}
+          <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
             <button
               type="button"
               onClick={() => {
                 setMode("login");
                 setError(null);
               }}
-              className={`h-[40px] rounded-[8px] text-[14px] font-medium transition ${
+              className={`h-10 rounded-lg text-sm font-bold transition ${
                 mode === "login"
-                  ? "bg-[#ffffff] text-[#111827] border border-[#d5dde5]"
-                  : "text-[#4b5563] hover:text-[#111827]"
+                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
+                  : "text-slate-500 dark:text-slate-400"
               }`}
             >
               Log in
@@ -146,10 +206,10 @@ function LoginForm() {
                 setMode("signup");
                 setError(null);
               }}
-              className={`h-[40px] rounded-[8px] text-[14px] font-medium transition ${
+              className={`h-10 rounded-lg text-sm font-bold transition ${
                 mode === "signup"
-                  ? "bg-[#ffffff] text-[#111827] border border-[#d5dde5]"
-                  : "text-[#4b5563] hover:text-[#111827]"
+                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
+                  : "text-slate-500 dark:text-slate-400"
               }`}
             >
               Sign up
@@ -168,16 +228,14 @@ function LoginForm() {
                           key={opt.value}
                           type="button"
                           onClick={() => setRole(opt.value)}
-                          className={`w-full rounded-[10px] border px-3 py-2.5 text-left transition ${
+                          className={`w-full rounded-xl border px-3.5 py-2.5 text-left transition ${
                             selected
-                              ? "border-[#1f2937] bg-[#f3f4f6] text-[#111827]"
-                              : "border-[#d5dde5] bg-[#ffffff] text-[#111827] hover:bg-[#f3f4f6]"
+                              ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100"
+                              : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                           }`}
                         >
-                          <p className="text-[14px] font-medium text-[#111827]">
-                            {opt.label}
-                          </p>
-                          <p className="text-[13px] text-[#4b5563]">
+                          <p className="text-sm font-bold">{opt.label}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
                             {opt.desc}
                           </p>
                         </button>
@@ -210,7 +268,7 @@ function LoginForm() {
               </>
             )}
 
-            <FormField id="email" label="Email">
+            <FormField id="email" label="Email address">
               <Input
                 id="email"
                 type="email"
@@ -223,18 +281,33 @@ function LoginForm() {
             </FormField>
 
             <FormField id="password" label="Password">
-              <Input
-                id="password"
-                type="password"
-                required
-                minLength={6}
-                autoComplete={
-                  mode === "signup" ? "new-password" : "current-password"
-                }
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={6}
+                  autoComplete={
+                    mode === "signup" ? "new-password" : "current-password"
+                  }
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                  className="pr-11"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-600 p-1"
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
             </FormField>
 
             {error && <AlertBox variant="error">{error}</AlertBox>}
@@ -246,11 +319,11 @@ function LoginForm() {
                 mode === "signup" ? "Creating account..." : "Logging in..."
               }
             >
-              {mode === "signup" ? "Sign up" : "Log in"}
+              {mode === "signup" ? "Create account" : "Log in"}
             </Button>
           </form>
         </Card>
-      </main>
+      </div>
     </div>
   );
 }

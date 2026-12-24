@@ -228,7 +228,7 @@ export default function CoordinatorPage() {
       subtitle="Match donations to food requests and close medical requests."
     >
       <div className="flex items-center justify-between">
-        <p className="text-[13px] text-[#4b5563]">
+        <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
           {foodRequests.length} open food · {medicalRequests.length} open
           medical
         </p>
@@ -236,7 +236,7 @@ export default function CoordinatorPage() {
           type="button"
           onClick={() => loadData(true)}
           disabled={refreshing}
-          className="text-[13px] font-medium text-[#4b5563] underline underline-offset-2 hover:text-[#111827] disabled:opacity-50"
+          className="text-xs font-bold text-slate-500 dark:text-slate-400 underline underline-offset-2 hover:text-emerald-600 dark:hover:text-emerald-400 disabled:opacity-50"
         >
           {refreshing ? "Refreshing..." : "Refresh"}
         </button>
@@ -269,7 +269,7 @@ export default function CoordinatorPage() {
                   <StatusBadge value={d.status} />
                 </div>
 
-                <p className="text-[14px] text-[#4b5563]">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
                   {d.servings} servings · {d.area} · By{" "}
                   {formatDateTime(d.pickup_by)}
                 </p>
@@ -288,7 +288,7 @@ export default function CoordinatorPage() {
                 {suggestion && (
                   <InfoBox className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold text-[#111827]">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                         {suggestion.isFallback
                           ? "Nearest match"
                           : "Suggested match"}
@@ -296,11 +296,11 @@ export default function CoordinatorPage() {
                       <StatusBadge value={suggestion.urgency} />
                     </div>
 
-                    <p className="text-[14px] font-medium text-[#111827]">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">
                       {suggestion.area} · {suggestion.distanceKm} km away ·
                       Household of {suggestion.householdSize}
                     </p>
-                    <p className="text-[14px] text-[#4b5563]">
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
                       {suggestion.reason}
                     </p>
 
@@ -318,7 +318,7 @@ export default function CoordinatorPage() {
                 )}
 
                 {foodRequests.length > 0 ? (
-                  <div className="space-y-2 border-t border-[#d5dde5] pt-3">
+                  <div className="space-y-2 border-t border-slate-200 dark:border-slate-700 pt-3">
                     <FormField
                       id={`manual-${d.id}`}
                       label="Or pick a request manually"
@@ -383,7 +383,7 @@ export default function CoordinatorPage() {
                   <StatusBadge value={r.urgency} />
                 </div>
 
-                <p className="text-[14px] text-[#4b5563]">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
                   Household of {r.household_size} ·{" "}
                   {formatDateTime(r.created_at)}
                 </p>
@@ -395,7 +395,7 @@ export default function CoordinatorPage() {
                       Phone:{" "}
                       <a
                         href={`tel:${r.profiles.phone}`}
-                        className="font-medium text-[#111827] underline"
+                        className="font-bold text-emerald-700 dark:text-emerald-400 underline"
                       >
                         {r.profiles.phone}
                       </a>
@@ -434,7 +434,7 @@ export default function CoordinatorPage() {
                   <CardTitle>{d.title}</CardTitle>
                   <StatusBadge value={d.status} />
                 </div>
-                <p className="text-[14px] text-[#4b5563]">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
                   {d.servings} servings · {d.area}
                 </p>
                 <DeliverySteps status={d.status} />

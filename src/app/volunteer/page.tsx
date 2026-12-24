@@ -193,7 +193,7 @@ export default function VolunteerPage() {
           type="button"
           onClick={() => loadData(true)}
           disabled={refreshing}
-          className="text-[13px] font-medium text-[#4b5563] underline underline-offset-2 hover:text-[#111827] disabled:opacity-50"
+          className="text-xs font-bold text-slate-500 dark:text-slate-400 underline underline-offset-2 hover:text-emerald-600 dark:hover:text-emerald-400 disabled:opacity-50"
         >
           {refreshing ? "Refreshing..." : "Refresh"}
         </button>
@@ -217,7 +217,7 @@ export default function VolunteerPage() {
                   <StatusBadge value={d.status} />
                 </div>
 
-                <p className="text-[14px] text-[#4b5563]">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
                   {d.servings} servings · {d.area} · By{" "}
                   {formatDateTime(d.pickup_by)}
                 </p>
@@ -226,13 +226,13 @@ export default function VolunteerPage() {
 
                 {priv && d.status !== "delivered" && (
                   <InfoBox className="space-y-1">
-                    <p className="font-medium text-[#111827]">Pickup details</p>
+                    <p className="font-bold text-slate-900 dark:text-white">Pickup details</p>
                     <p>{priv.pickup_address}</p>
                     <p>
                       Phone:{" "}
                       <a
                         href={`tel:${priv.contact_phone}`}
-                        className="font-medium text-[#111827] underline"
+                        className="font-bold text-emerald-700 dark:text-emerald-400 underline"
                       >
                         {priv.contact_phone}
                       </a>
@@ -244,7 +244,7 @@ export default function VolunteerPage() {
                   <>
                     {dropoff ? (
                       <InfoBox className="space-y-1">
-                        <p className="font-medium text-[#111827]">
+                        <p className="font-bold text-slate-900 dark:text-white">
                           Drop-off details
                         </p>
                         <p>{dropoff.address}</p>
@@ -252,7 +252,7 @@ export default function VolunteerPage() {
                           Phone:{" "}
                           <a
                             href={`tel:${dropoff.phone}`}
-                            className="font-medium text-[#111827] underline"
+                            className="font-bold text-emerald-700 dark:text-emerald-400 underline"
                           >
                             {dropoff.phone}
                           </a>
@@ -304,13 +304,13 @@ export default function VolunteerPage() {
                   <StatusBadge value={d.status} />
                 </div>
 
-                <p className="text-[14px] text-[#4b5563]">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
                   {d.servings} servings · {d.area} · By{" "}
                   {formatDateTime(d.pickup_by)}
                 </p>
 
                 {d.request_id && (
-                  <p className="text-[13px] font-medium text-[#111827]">
+                  <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
                     Matched to a family and ready for pickup.
                   </p>
                 )}
