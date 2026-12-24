@@ -251,23 +251,25 @@ grant select, insert, update on table public.requests to authenticated;
 grant select on table public.donations to authenticated;
 grant select on table public.donation_private to authenticated;
 
--- Restrict RPC execution to authenticated users only
-revoke all on function my_role() from public;
+-- Restrict RPC execution to authenticated users only (revoke anon explicitly)
+revoke all on function handle_new_user() from public, anon, authenticated;
+
+revoke all on function my_role() from public, anon;
 grant execute on function my_role() to authenticated;
 
-revoke all on function post_donation(text, int, text, timestamptz, text, text) from public;
+revoke all on function post_donation(text, int, text, timestamptz, text, text) from public, anon;
 grant execute on function post_donation(text, int, text, timestamptz, text, text) to authenticated;
 
-revoke all on function claim_donation(uuid) from public;
+revoke all on function claim_donation(uuid) from public, anon;
 grant execute on function claim_donation(uuid) to authenticated;
 
-revoke all on function advance_delivery(uuid) from public;
+revoke all on function advance_delivery(uuid) from public, anon;
 grant execute on function advance_delivery(uuid) to authenticated;
 
-revoke all on function assign_request(uuid, uuid) from public;
+revoke all on function assign_request(uuid, uuid) from public, anon;
 grant execute on function assign_request(uuid, uuid) to authenticated;
 
-revoke all on function get_dropoff(uuid) from public;
+revoke all on function get_dropoff(uuid) from public, anon;
 grant execute on function get_dropoff(uuid) to authenticated;
 
 -- Seed Karachi areas (approximate coordinates for ranking)
