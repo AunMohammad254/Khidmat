@@ -13,9 +13,10 @@ import {
   FormField,
   InfoBox,
   Input,
-  MobileTabs,
+  SegmentedTabs,
   Select,
 } from "@/components/ui";
+import { toast } from "sonner";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import { formatDateTime, type Area, type Donation } from "@/lib/types";
 
@@ -122,6 +123,7 @@ export default function DonatePage() {
       setPickupAddress("");
       setPickupBy(defaultPickupValue());
       setFormSuccess("Donation posted.");
+      toast.success("Donation posted");
       await loadData(true);
       setMobileTab("list");
     } catch (err) {
@@ -150,17 +152,17 @@ export default function DonatePage() {
       title={mobileTab === "new" ? "Share food" : "My donations"}
       subtitle="Post extra food with a pickup time."
     >
-      <MobileTabs
+      <SegmentedTabs
         tabs={[
           { value: "new", label: "New donation" },
-          { value: "list", label: "My donations" },
+          { value: "list", label: "My donations", count: donations.length },
         ]}
         active={mobileTab}
         onChange={setMobileTab}
       />
 
       {/* New Donation Form */}
-      <div className={mobileTab === "new" ? "block" : "hidden md:block"}>
+      <div className={mobileTab === "new" ? "block pb-12 md:pb-0" : "hidden"}>
         <Card>
           <CardTitle className="hidden md:block">Post extra food</CardTitle>
 
@@ -255,7 +257,7 @@ export default function DonatePage() {
       </div>
 
       {/* My Donations List */}
-      <div className={mobileTab === "list" ? "block space-y-3" : "hidden md:block space-y-3"}>
+      <div className={mobileTab === "list" ? "block space-y-3 pb-12 md:pb-0" : "hidden"}>
         <div className="flex items-center justify-between pt-2">
           <CardTitle className="hidden md:block">My donations</CardTitle>
           <span className="md:hidden text-xs font-semibold text-[#576661]">

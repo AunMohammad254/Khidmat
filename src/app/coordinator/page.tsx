@@ -12,9 +12,10 @@ import {
   DeliverySteps,
   FormField,
   InfoBox,
-  MobileTabs,
+  SegmentedTabs,
   Select,
 } from "@/components/ui";
+import { toast } from "sonner";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import {
   formatDateTime,
@@ -170,6 +171,7 @@ export default function CoordinatorPage() {
         return next;
       });
       setSuccessBanner("Match confirmed.");
+      toast.success("Match confirmed");
       await loadData(true);
     } catch (err) {
       setErrorBanner(
@@ -195,6 +197,7 @@ export default function CoordinatorPage() {
       if (error) throw error;
 
       setSuccessBanner("Medical request closed.");
+      toast.success("Medical request closed");
       await loadData(true);
     } catch (err) {
       setErrorBanner(
@@ -230,10 +233,14 @@ export default function CoordinatorPage() {
       title="Match meals"
       subtitle="Match donations to food requests and close medical requests."
     >
-      <MobileTabs
+      <SegmentedTabs
         tabs={[
-          { value: "food", label: "Food matches" },
-          { value: "medical", label: "Medical" },
+          {
+            value: "food",
+            label: "Food matches",
+            count: unmatchedDonations.length,
+          },
+          { value: "medical", label: "Medical", count: medicalRequests.length },
         ]}
         active={mobileTab}
         onChange={setMobileTab}
@@ -258,7 +265,7 @@ export default function CoordinatorPage() {
       {successBanner && <AlertBox variant="success">{successBanner}</AlertBox>}
 
       {/* Food Matches */}
-      <div className={mobileTab === "food" ? "block space-y-3" : "hidden md:block space-y-3"}>
+      <div className={mobileTab === "food" ? "block space-y-3 pb-12 md:pb-0" : "hidden"}>
         <CardTitle className="hidden md:block">
           Unmatched donations ({unmatchedDonations.length})
         </CardTitle>
@@ -436,7 +443,7 @@ export default function CoordinatorPage() {
       </div>
 
       {/* Medical Help Requests */}
-      <div className={mobileTab === "medical" ? "block space-y-3" : "hidden md:block space-y-3"}>
+      <div className={mobileTab === "medical" ? "block space-y-3 pb-12 md:pb-0" : "hidden"}>
         <div className="pt-2">
           <CardTitle className="hidden md:block">
             Medical requests ({medicalRequests.length})

@@ -1,30 +1,32 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Eye,
-  EyeOff,
-  HeartHandshake,
-  Sparkles,
-} from "lucide-react";
+import { Eye, EyeOff, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { PageLoader } from "@/components/AppShell";
-import { AlertBox, Button, Card, FormField, Input } from "@/components/ui";
+import {
+  AlertBox,
+  Button,
+  Card,
+  FormField,
+  InfoBox,
+  Input,
+  SegmentedTabs,
+} from "@/components/ui";
 import { getSupabaseBrowser } from "@/lib/supabase";
-import { ROLE_ROUTES, type AppRole } from "@/lib/types";
+import { ROLE_LABELS, ROLE_ROUTES, type AppRole, type Profile } from "@/lib/types";
 
 type SignupRole = "donor" | "volunteer" | "family";
 
 const ROLE_OPTIONS: { value: SignupRole; label: string; desc: string }[] = [
-  { value: "donor", label: "Donor", desc: "Post extra food for pickup" },
+  { value: "donor", label: "Donor", desc: "Share surplus food for pickup" },
   { value: "volunteer", label: "Volunteer", desc: "Claim pickups and deliver" },
   {
     value: "family",
     label: "Family",
-    desc: "Ask for food or medical help in private",
+    desc: "Request food or medical help in private",
   },
 ];
 
@@ -44,6 +46,7 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const initialMode = searchParams.get("mode") === "signup" ? "signup" : "login";
 
+  const [currentProfile, setCurrentProfile] = useState<Profile | null>(null);
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [role, setRole] = useState<SignupRole>("donor");
   const [fullName, setFullName] = useState("");
@@ -53,6 +56,31 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function checkCurrent() {
+      try {
+        const supabase = getSupabaseBrowser();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session || !active) return;
+        const { data } = await supabase
+          .from("profiles")
+          .select("id, role, full_name, phone")
+          .eq("id", session.user.id)
+          .single();
+        if (active && data) setCurrentProfile(data as Profile);
+      } catch {
+        // Ignore
+      }
+    }
+    checkCurrent();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function redirectToRole(userId: string) {
     const supabase = getSupabaseBrowser();
@@ -104,7 +132,7 @@ function LoginForm() {
           );
         }
 
-        toast.success("Account created!");
+        toast.success("Account created");
         await redirectToRole(data.user.id);
       } else {
         const { data, error: signInErr } =
@@ -118,7 +146,7 @@ function LoginForm() {
           throw new Error("Could not log in. Please try again.");
         }
 
-        toast.success("Logged in!");
+        toast.success("Signed in");
         await redirectToRole(data.user.id);
       }
     } catch (err) {
@@ -132,42 +160,45 @@ function LoginForm() {
     setEmail(demoEmail);
     setPassword(demoPassword);
     setError(null);
-    toast.info(`Filled ${label} demo credentials — tap Log in.`);
+    toast.info(`Filled ${label} demo account — tap Log in.`);
   }
 
   return (
-    <div className="relative flex flex-1 items-start md:items-center justify-center bg-[#FBF9F4] md:bg-gradient-to-br md:from-slate-50 md:via-white md:to-emerald-50/30 md:dark:from-slate-950 md:dark:via-slate-900 md:dark:to-emerald-950/15 px-4 py-6 md:py-12 overflow-hidden animate-fadeIn">
-      <div className="hidden md:block pointer-events-none absolute top-10 right-10 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl" />
-      <div className="hidden md:block pointer-events-none absolute bottom-10 left-10 w-80 h-80 bg-teal-500/10 rounded-full blur-3xl" />
+    <div className="flex flex-1 items-start md:items-center justify-center bg-[#FBF9F4] px-4 py-6 pb-24 md:py-12 animate-fadeIn">
+      <div className="w-full max-w-md space-y-4">
+        {currentProfile && (
+          <InfoBox className="flex items-center justify-between gap-3">
+            <span>
+              Signed in as{" "}
+              <strong className="text-[#0B3D32]">
+                {currentProfile.full_name}
+              </strong>{" "}
+              ({ROLE_LABELS[currentProfile.role]})
+            </span>
+            <Link
+              href={ROLE_ROUTES[currentProfile.role]}
+              className="shrink-0 font-bold text-[#0B5D4B] underline underline-offset-2"
+            >
+              Open
+            </Link>
+          </InfoBox>
+        )}
 
-      <div className="relative z-10 w-full max-w-md">
-        <Card className="p-5 md:p-8 md:shadow-xl">
-          <Link
-            href="/"
-            className="hidden md:inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white text-xs font-bold transition mb-5"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Return Home</span>
-          </Link>
-
-          <div className="md:text-center">
-            <div className="hidden md:flex w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white items-center justify-center shadow-lg shadow-emerald-600/25 mx-auto mb-3.5">
-              <HeartHandshake className="w-7 h-7" />
-            </div>
-            <h1 className="font-editorial md:font-sans text-[26px] md:text-2xl font-bold md:font-black text-[#0B3D32] md:text-slate-900 md:dark:text-white tracking-tight">
+        <Card className="p-5 sm:p-7">
+          <div>
+            <h1 className="font-editorial text-[26px] font-bold text-[#0B3D32] tracking-tight">
               {mode === "signup" ? "Join Khidmat" : "Welcome back"}
             </h1>
-            <p className="text-xs text-[#576661] md:text-slate-500 md:dark:text-slate-400 font-semibold md:font-bold mt-1 md:uppercase md:tracking-wider">
+            <p className="mt-1 text-xs font-medium text-[#576661]">
               {mode === "signup"
-                ? "Create your account to get started"
-                : "Sign in to your role workspace"}
+                ? "Create your account to get started."
+                : "Sign in to continue to your role workspace."}
             </p>
           </div>
 
-          {/* 1-Click Live Test Accounts */}
-          <div className="mt-5 rounded-xl border border-[#D4E3DA] bg-[#E6EFEA] md:border-emerald-200/80 md:dark:border-emerald-900/50 md:bg-emerald-50/70 md:dark:bg-emerald-950/25 p-3">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#0B5D4B] md:text-emerald-900 md:dark:text-emerald-300 mb-2">
-              <Sparkles className="w-3.5 h-3.5" />
+          <div className="mt-5 rounded-xl border border-[#D4E3DA] bg-[#E6EFEA] p-3">
+            <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#0B5D4B]">
+              <Sparkles className="h-3.5 w-3.5" />
               <span>1-Click Demo Accounts</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -176,7 +207,7 @@ function LoginForm() {
                   key={acc.email}
                   type="button"
                   onClick={() => fillDemo(acc.email, acc.password, acc.label)}
-                  className="bg-white md:dark:bg-slate-800 hover:bg-[#0B5D4B] md:hover:bg-emerald-600 text-[#0B3D32] md:text-emerald-800 md:dark:text-emerald-300 hover:text-white border border-[#D4DCD7] md:border-emerald-200 md:dark:border-slate-700 hover:border-transparent py-2 px-3 rounded-xl font-bold text-xs transition active:scale-95"
+                  className="rounded-xl border border-[#D4DCD7] bg-white px-3 py-2 text-xs font-bold text-[#0B3D32] transition hover:border-[#0B5D4B] hover:bg-[#0B5D4B] hover:text-white active:scale-95"
                 >
                   {acc.label}
                 </button>
@@ -184,36 +215,18 @@ function LoginForm() {
             </div>
           </div>
 
-          {/* Segmented Mode Toggle */}
-          <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-[#E6EFEA] md:bg-slate-100 md:dark:bg-slate-800 p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("login");
+          <div className="mt-4">
+            <SegmentedTabs
+              tabs={[
+                { value: "login", label: "Log in" },
+                { value: "signup", label: "Sign up" },
+              ]}
+              active={mode}
+              onChange={(next) => {
+                setMode(next);
                 setError(null);
               }}
-              className={`h-10 rounded-lg text-sm font-bold transition ${
-                mode === "login"
-                  ? "bg-white md:dark:bg-slate-900 text-[#0B5D4B] md:text-slate-900 md:dark:text-white shadow-xs"
-                  : "text-[#4D635B] md:text-slate-500 md:dark:text-slate-400"
-              }`}
-            >
-              Log in
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("signup");
-                setError(null);
-              }}
-              className={`h-10 rounded-lg text-sm font-bold transition ${
-                mode === "signup"
-                  ? "bg-white md:dark:bg-slate-900 text-[#0B5D4B] md:text-slate-900 md:dark:text-white shadow-xs"
-                  : "text-[#4D635B] md:text-slate-500 md:dark:text-slate-400"
-              }`}
-            >
-              Sign up
-            </button>
+            />
           </div>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
@@ -230,14 +243,12 @@ function LoginForm() {
                           onClick={() => setRole(opt.value)}
                           className={`w-full rounded-xl border px-3.5 py-2.5 text-left transition ${
                             selected
-                              ? "border-[#0B5D4B] bg-[#E6EFEA] text-[#0B3D32] md:border-emerald-600 md:bg-emerald-50 md:dark:bg-emerald-950/40 md:text-emerald-950 md:dark:text-emerald-100"
-                              : "border-[#D7DDD9] bg-white text-[#0B3D32] md:border-slate-200 md:dark:border-slate-700 md:bg-white md:dark:bg-slate-800/60 md:text-slate-800 md:dark:text-slate-200"
+                              ? "border-[#0B5D4B] bg-[#E6EFEA] text-[#0B3D32]"
+                              : "border-[#D7DDD9] bg-white text-[#0B3D32] hover:bg-[#F5F1E8]"
                           }`}
                         >
                           <p className="text-sm font-bold">{opt.label}</p>
-                          <p className="text-xs text-[#576661] md:text-slate-500 md:dark:text-slate-400">
-                            {opt.desc}
-                          </p>
+                          <p className="text-xs text-[#576661]">{opt.desc}</p>
                         </button>
                       );
                     })}
@@ -299,12 +310,12 @@ function LoginForm() {
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#576661] md:text-slate-400 hover:text-[#0B5D4B] p-1"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#576661] hover:text-[#0B5D4B]"
                 >
                   {showPassword ? (
-                    <EyeOff className="w-4 h-4" />
+                    <EyeOff className="h-4 w-4" />
                   ) : (
-                    <Eye className="w-4 h-4" />
+                    <Eye className="h-4 w-4" />
                   )}
                 </button>
               </div>

@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
-import { ThemeProvider } from "@/components/ThemeProvider";
 import { ToastProvider } from "@/components/ToastProvider";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -20,9 +19,9 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "Khidmat — Food Rescue & Welfare Coordination",
+  title: "Khidmat — Share a Meal, Feed a Neighbour",
   description:
-    "Connect extra food with nearby families in Karachi — privately, safely, and 100% free.",
+    "Khidmat connects people with extra food to families nearby in Karachi — privately, safely, and 100% free.",
 };
 
 export const viewport: Viewport = {
@@ -37,23 +36,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${inter.variable} ${playfair.variable}`}
-      suppressHydrationWarning
-    >
-      <body className="min-h-screen flex flex-col bg-[#FBF9F4] text-[#0B3D32] md:bg-slate-50 md:text-slate-900 md:dark:bg-slate-950 md:dark:text-slate-100 antialiased">
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="dark"
-          enableSystem={false}
-          disableTransitionOnChange
-        >
-          <ToastProvider />
-          <Navbar />
-          <div className="flex-1 flex flex-col">{children}</div>
-          <Footer />
-        </ThemeProvider>
+    <html lang="en" className={`${inter.variable} ${playfair.variable}`}>
+      <body className="min-h-screen flex flex-col bg-[#FBF9F4] text-[#0B3D32] antialiased selection:bg-[#0B5D4B] selection:text-white">
+        <ToastProvider />
+        <Navbar />
+        <div className="flex-1 flex flex-col">{children}</div>
+        <Footer />
       </body>
     </html>
   );

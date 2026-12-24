@@ -12,11 +12,12 @@ import {
   FormField,
   InfoBox,
   Input,
-  MobileTabs,
   RequestSteps,
+  SegmentedTabs,
   Select,
   Textarea,
 } from "@/components/ui";
+import { toast } from "sonner";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import {
   formatDateTime,
@@ -109,6 +110,7 @@ export default function HelpPage() {
       setAddress("");
       setNote("");
       setFormSuccess("Your private request has been sent.");
+      toast.success("Private request sent");
       await loadData(true);
       setMobileTab("list");
     } catch (err) {
@@ -137,17 +139,17 @@ export default function HelpPage() {
       title={mobileTab === "new" ? "Request help" : "My requests"}
       subtitle="Request food or medical help in private."
     >
-      <MobileTabs
+      <SegmentedTabs
         tabs={[
           { value: "new", label: "New request" },
-          { value: "list", label: "My requests" },
+          { value: "list", label: "My requests", count: requests.length },
         ]}
         active={mobileTab}
         onChange={setMobileTab}
       />
 
       {/* New Request Section */}
-      <div className={mobileTab === "new" ? "block space-y-4" : "hidden md:block space-y-4"}>
+      <div className={mobileTab === "new" ? "block space-y-4 pb-12 md:pb-0" : "hidden"}>
         <InfoBox withLock>
           Your address and phone are shown only to the coordinator and your
           assigned volunteer.
@@ -282,7 +284,7 @@ export default function HelpPage() {
       </div>
 
       {/* My Requests Section */}
-      <div className={mobileTab === "list" ? "block space-y-3" : "hidden md:block space-y-3"}>
+      <div className={mobileTab === "list" ? "block space-y-3 pb-12 md:pb-0" : "hidden"}>
         <div className="flex items-center justify-between pt-2">
           <CardTitle className="hidden md:block">My requests</CardTitle>
           <span className="md:hidden text-xs font-semibold text-[#576661]">

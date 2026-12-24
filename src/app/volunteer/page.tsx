@@ -11,8 +11,9 @@ import {
   CardTitle,
   DeliverySteps,
   InfoBox,
-  MobileTabs,
+  SegmentedTabs,
 } from "@/components/ui";
+import { toast } from "sonner";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import {
   formatDateTime,
@@ -127,6 +128,7 @@ export default function VolunteerPage() {
         setErrorBanner(msg);
       } else {
         setSuccessBanner("Pickup claimed.");
+        toast.success("Pickup claimed");
         setMobileTab("mine");
       }
       await loadData(true);
@@ -150,11 +152,12 @@ export default function VolunteerPage() {
       });
       if (error) throw error;
 
-      setSuccessBanner(
+      const msg =
         donation.status === "claimed"
           ? "Marked as picked up."
-          : "Meal delivered!"
-      );
+          : "Meal delivered!";
+      setSuccessBanner(msg);
+      toast.success(msg);
       await loadData(true);
     } catch (err) {
       setErrorBanner(
@@ -182,10 +185,10 @@ export default function VolunteerPage() {
       title={mobileTab === "open" ? "Open pickups" : "My deliveries"}
       subtitle="Claim open pickups and update each delivery step."
     >
-      <MobileTabs
+      <SegmentedTabs
         tabs={[
-          { value: "open", label: "Open pickups" },
-          { value: "mine", label: "My deliveries" },
+          { value: "open", label: "Open pickups", count: openPickups.length },
+          { value: "mine", label: "My deliveries", count: myDeliveries.length },
         ]}
         active={mobileTab}
         onChange={setMobileTab}
@@ -195,7 +198,7 @@ export default function VolunteerPage() {
       {successBanner && <AlertBox variant="success">{successBanner}</AlertBox>}
 
       {/* Open Pickups */}
-      <div className={mobileTab === "open" ? "block space-y-3" : "hidden md:block space-y-3"}>
+      <div className={mobileTab === "open" ? "block space-y-3 pb-12 md:pb-0" : "hidden"}>
         <div className="flex items-center justify-between pt-1">
           <CardTitle className="hidden md:block">
             Open pickups ({openPickups.length})
@@ -263,7 +266,7 @@ export default function VolunteerPage() {
       </div>
 
       {/* My Deliveries */}
-      <div className={mobileTab === "mine" ? "block space-y-3" : "hidden md:block space-y-3"}>
+      <div className={mobileTab === "mine" ? "block space-y-3 pb-12 md:pb-0" : "hidden"}>
         <div className="flex items-center justify-between pt-2">
           <CardTitle className="hidden md:block">
             My deliveries ({myDeliveries.length})
