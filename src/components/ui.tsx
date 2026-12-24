@@ -3,12 +3,50 @@ import type {
   InputHTMLAttributes,
   ReactNode,
   SelectHTMLAttributes,
-  TextareaHTMLAttributes,
 } from "react";
-import { Check, Loader2, Lock } from "lucide-react";
-import type { DonationStatus, RequestStatus } from "@/lib/types";
+import { Check, Loader2, ShieldCheck } from "lucide-react";
+import { formatBloodGroup } from "@/lib/types";
 
-export function Card({
+export function PageShell({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return (
+    <main className="flex-1 pb-24 md:py-8 md:pb-12">
+      <div className="mx-auto max-w-md md:max-w-lg md:rounded-2xl md:border md:border-[#E2E8F0] bg-white px-4 py-5 md:p-7 md:shadow-xs animate-fadeIn">
+        {children}
+      </div>
+    </main>
+  );
+}
+
+export function PageTitle({ children }: { children: ReactNode }) {
+  return (
+    <h1 className="text-[24px] font-bold tracking-tight text-[#132238] leading-tight">
+      {children}
+    </h1>
+  );
+}
+
+export function BloodGroupTile({
+  group,
+  size = "md",
+}: {
+  group: string;
+  size?: "sm" | "md";
+}) {
+  const dims = size === "sm" ? "h-10 w-10 text-sm" : "h-12 w-12 text-base";
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center justify-center rounded-[10px] bg-[#FCEEF1] font-bold text-[#A81632] ${dims}`}
+    >
+      {formatBloodGroup(group)}
+    </span>
+  );
+}
+
+export function SafetyBox({
   children,
   className = "",
 }: {
@@ -17,50 +55,10 @@ export function Card({
 }) {
   return (
     <div
-      className={`rounded-2xl border border-[#E5E2D9] bg-white p-4 sm:p-5 shadow-xs ${className}`}
+      className={`flex items-start gap-2.5 rounded-[10px] bg-[#EFF4F9] px-3.5 py-3 text-[13px] leading-relaxed text-[#334155] ${className}`}
     >
-      {children}
-    </div>
-  );
-}
-
-export function CardTitle({
-  children,
-  className = "",
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <h2
-      className={`text-[17px] sm:text-[18px] font-bold tracking-tight text-[#0B3D32] ${className}`}
-    >
-      {children}
-    </h2>
-  );
-}
-
-export function InfoBox({
-  children,
-  className = "",
-  withLock = false,
-}: {
-  children: ReactNode;
-  className?: string;
-  withLock?: boolean;
-}) {
-  return (
-    <div
-      className={`rounded-xl bg-[#E6EFEA] border border-[#D4E3DA] p-3 text-[13px] leading-relaxed text-[#284D42] ${className}`}
-    >
-      {withLock ? (
-        <div className="flex items-start gap-2.5">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#0B5D4B]" />
-          <div className="flex-1 break-words">{children}</div>
-        </div>
-      ) : (
-        children
-      )}
+      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#475569]" />
+      <div className="flex-1 break-words">{children}</div>
     </div>
   );
 }
@@ -76,13 +74,13 @@ export function AlertBox({
 }) {
   const styles =
     variant === "error"
-      ? "border-[#F6CFC6] bg-[#FDECE8] text-[#9E2A1B]"
-      : "border-[#C7DDD2] bg-[#E6EFEA] text-[#0B5D4B]";
+      ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+      : "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]";
 
   return (
     <div
       role={variant === "error" ? "alert" : "status"}
-      className={`rounded-xl border p-3.5 text-sm font-semibold break-words ${styles} ${className}`}
+      className={`rounded-[10px] border px-3.5 py-3 text-[13px] font-medium break-words ${styles} ${className}`}
     >
       {children}
     </div>
@@ -105,11 +103,11 @@ export function Button({
   ...props
 }: ButtonProps) {
   const base =
-    "inline-flex h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+    "inline-flex h-[48px] w-full items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-semibold transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50";
   const styles =
     variant === "primary"
-      ? "bg-[#0B5D4B] hover:bg-[#08493B] text-white shadow-xs"
-      : "border border-[#D4DCD7] bg-white text-[#0B3D32] hover:bg-[#F3F6F4]";
+      ? "bg-[#A81632] hover:bg-[#8B1229] text-white"
+      : "border border-[#CBD5E1] bg-white text-[#132238] hover:bg-[#F8FAFC]";
 
   return (
     <button
@@ -126,24 +124,19 @@ export function Button({
 export function FormField({
   id,
   label,
-  hint,
   children,
 }: {
   id?: string;
   label: string;
-  hint?: string;
   children: ReactNode;
 }) {
   return (
     <div>
       <label
         htmlFor={id}
-        className="mb-1.5 block text-[13px] font-semibold text-[#0B3D32]"
+        className="mb-1.5 block text-[13px] font-medium text-[#334155]"
       >
         {label}
-        {hint && (
-          <span className="ml-1 font-normal text-[#576661]">{hint}</span>
-        )}
       </label>
       {children}
     </div>
@@ -151,7 +144,7 @@ export function FormField({
 }
 
 const inputBase =
-  "h-[46px] w-full rounded-xl border border-[#D7DDD9] bg-white px-3.5 text-sm font-medium text-[#0B3D32] placeholder:text-[#8A9691] outline-none focus:border-[#0B5D4B] focus:ring-2 focus:ring-[#0B5D4B]/20 transition-all";
+  "h-[46px] w-full rounded-[10px] border border-[#CBD5E1] bg-white px-3.5 text-[14px] text-[#132238] placeholder:text-[#94A3B8] outline-none focus:border-[#A81632] focus:ring-2 focus:ring-[#A81632]/15 transition";
 
 export function Input({
   className = "",
@@ -167,176 +160,97 @@ export function Select({
   return <select className={`${inputBase} ${className}`} {...props} />;
 }
 
-export function Textarea({
-  className = "",
-  ...props
-}: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function StatusDot({
+  tone,
+  label,
+}: {
+  tone: "amber" | "green" | "slate";
+  label: string;
+}) {
+  const dot =
+    tone === "green"
+      ? "bg-[#15803D]"
+      : tone === "amber"
+        ? "bg-[#B45309]"
+        : "bg-[#64748B]";
+  const text =
+    tone === "green"
+      ? "text-[#15803D]"
+      : tone === "amber"
+        ? "text-[#B45309]"
+        : "text-[#64748B]";
+
   return (
-    <textarea
-      className={`w-full rounded-xl border border-[#D7DDD9] bg-white px-3.5 py-2.5 text-sm font-medium text-[#0B3D32] placeholder:text-[#8A9691] outline-none focus:border-[#0B5D4B] focus:ring-2 focus:ring-[#0B5D4B]/20 transition-all ${className}`}
-      {...props}
-    />
+    <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${text}`}>
+      <span className={`h-2 w-2 rounded-full ${dot}`} />
+      <span>{label}</span>
+    </span>
   );
 }
 
-export function SegmentedTabs<T extends string>({
-  tabs,
-  active,
-  onChange,
+export function KeyValueRow({
+  label,
+  value,
 }: {
-  tabs: { value: T; label: string; count?: number }[];
-  active: T;
-  onChange: (value: T) => void;
+  label: string;
+  value: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#E6EFEA] p-1">
-      {tabs.map((tab) => {
-        const isActive = tab.value === active;
+    <div className="flex items-center justify-between border-b border-[#E2E8F0] py-3 text-[14px] last:border-b-0">
+      <span className="text-[#64748B]">{label}</span>
+      <span className="font-semibold text-[#132238] text-right">{value}</span>
+    </div>
+  );
+}
+
+export function RequestTimeline({
+  steps,
+}: {
+  steps: { title: string; subtitle: string; done: boolean; number: number }[];
+}) {
+  return (
+    <ol className="space-y-4 py-2">
+      {steps.map((step, idx) => {
+        const isLast = idx === steps.length - 1;
         return (
-          <button
-            key={tab.value}
-            type="button"
-            onClick={() => onChange(tab.value)}
-            className={`flex h-10 items-center justify-center gap-1.5 rounded-lg text-[13px] font-bold transition ${
-              isActive
-                ? "bg-white text-[#0B5D4B] shadow-xs"
-                : "text-[#4D635B] hover:text-[#0B3D32]"
-            }`}
-          >
-            <span>{tab.label}</span>
-            {typeof tab.count === "number" && (
+          <li key={step.number} className="relative flex items-start gap-3">
+            {!isLast && (
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
-                  isActive
-                    ? "bg-[#E6EFEA] text-[#0B5D4B]"
-                    : "bg-[#D4E3DA] text-[#284D42]"
-                }`}
-              >
-                {tab.count}
-              </span>
+                aria-hidden="true"
+                className="absolute left-[11px] top-6 h-[calc(100%+12px)] w-[1.5px] bg-[#E2E8F0]"
+              />
             )}
-          </button>
+            <span
+              className={`relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                step.done
+                  ? "bg-[#15803D] text-white"
+                  : "border border-[#CBD5E1] bg-white text-[#64748B]"
+              }`}
+            >
+              {step.done ? (
+                <Check className="h-3.5 w-3.5 stroke-[3]" />
+              ) : (
+                step.number
+              )}
+            </span>
+            <div>
+              <p className="text-[14px] font-semibold text-[#132238]">
+                {step.title}
+              </p>
+              <p className="text-[13px] text-[#64748B]">{step.subtitle}</p>
+            </div>
+          </li>
         );
       })}
-    </div>
+    </ol>
   );
 }
 
-const DONATION_STEPS: { key: DonationStatus; label: string }[] = [
-  { key: "available", label: "Available" },
-  { key: "claimed", label: "Claimed" },
-  { key: "picked_up", label: "Picked up" },
-  { key: "delivered", label: "Delivered" },
-];
-
-const DONATION_STEP_INDEX: Record<DonationStatus, number> = {
-  available: 0,
-  claimed: 1,
-  picked_up: 2,
-  delivered: 3,
-};
-
-export function DeliverySteps({ status }: { status: DonationStatus }) {
-  const current = DONATION_STEP_INDEX[status] ?? 0;
-
+export function PageLoader({ message = "Loading..." }: { message?: string }) {
   return (
-    <div className="pt-2">
-      <div className="relative flex items-start justify-between">
-        <div className="absolute left-4 right-4 top-3 h-[2px] bg-[#D7E2DC]" />
-        <div
-          className="absolute left-4 top-3 h-[2px] bg-[#0B5D4B] transition-all"
-          style={{
-            width: `calc(${(current / (DONATION_STEPS.length - 1)) * 100}% - ${
-              current === 0 ? 0 : 16
-            }px)`,
-          }}
-        />
-        {DONATION_STEPS.map((step, idx) => {
-          const done = idx <= current;
-          return (
-            <div
-              key={step.key}
-              className="relative z-10 flex flex-col items-center gap-1.5"
-            >
-              <span
-                className={`flex h-6 w-6 items-center justify-center rounded-full border-2 text-[11px] font-bold transition-colors ${
-                  done
-                    ? "border-[#0B5D4B] bg-[#0B5D4B] text-white"
-                    : "border-[#D4DCD7] bg-white text-[#8A9691]"
-                }`}
-              >
-                {done ? <Check className="h-3.5 w-3.5 stroke-[3]" /> : idx + 1}
-              </span>
-              <span
-                className={`text-[11px] font-semibold ${
-                  done ? "text-[#0B3D32]" : "text-[#8A9691]"
-                }`}
-              >
-                {step.label}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-const REQUEST_STEPS: { key: RequestStatus; label: string }[] = [
-  { key: "open", label: "Open" },
-  { key: "matched", label: "Matched" },
-  { key: "fulfilled", label: "Fulfilled" },
-];
-
-const REQUEST_STEP_INDEX: Record<RequestStatus, number> = {
-  open: 0,
-  matched: 1,
-  fulfilled: 2,
-  closed: 2,
-};
-
-export function RequestSteps({ status }: { status: RequestStatus }) {
-  const current = REQUEST_STEP_INDEX[status] ?? 0;
-
-  return (
-    <div className="pt-2">
-      <div className="relative flex items-start justify-between px-2">
-        <div className="absolute left-6 right-6 top-3 h-[2px] bg-[#D7E2DC]" />
-        <div
-          className="absolute left-6 top-3 h-[2px] bg-[#0B5D4B] transition-all"
-          style={{
-            width: `calc(${(current / (REQUEST_STEPS.length - 1)) * 100}% - ${
-              current === 0 ? 0 : 24
-            }px)`,
-          }}
-        />
-        {REQUEST_STEPS.map((step, idx) => {
-          const done = idx <= current;
-          return (
-            <div
-              key={step.key}
-              className="relative z-10 flex flex-col items-center gap-1.5"
-            >
-              <span
-                className={`flex h-6 w-6 items-center justify-center rounded-full border-2 text-[11px] font-bold transition-colors ${
-                  done
-                    ? "border-[#0B5D4B] bg-[#0B5D4B] text-white"
-                    : "border-[#D4DCD7] bg-white text-[#8A9691]"
-                }`}
-              >
-                {done ? <Check className="h-3.5 w-3.5 stroke-[3]" /> : idx + 1}
-              </span>
-              <span
-                className={`text-[11px] font-semibold ${
-                  done ? "text-[#0B3D32]" : "text-[#8A9691]"
-                }`}
-              >
-                {step.label}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+    <div className="flex flex-1 min-h-[60vh] flex-col items-center justify-center gap-3 px-4 text-[#64748B]">
+      <Loader2 className="h-6 w-6 animate-spin text-[#A81632]" />
+      <p className="text-sm font-medium">{message}</p>
     </div>
   );
 }

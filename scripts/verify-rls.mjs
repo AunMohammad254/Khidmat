@@ -1,7 +1,5 @@
 /**
- * Automated Privacy, RLS, and End-to-End Verification for Khidmat (PRD Section 11)
- * Uses ONLY NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY from .env.local.
- *
+ * Automated Privacy & RLS Verification for Khidmat Blood Donation
  * Run: node scripts/verify-rls.mjs
  */
 
@@ -11,9 +9,6 @@ import { createClient } from "@supabase/supabase-js";
 
 function loadEnvLocal() {
   const envPath = path.resolve(process.cwd(), ".env.local");
-  if (!fs.existsSync(envPath)) {
-    throw new Error(".env.local not found");
-  }
   const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
   const env = {};
   for (const line of lines) {
@@ -29,13 +24,6 @@ function loadEnvLocal() {
 const env = loadEnvLocal();
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_KEY = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-if (!SUPABASE_URL || !SUPABASE_KEY || SUPABASE_KEY.startsWith("PASTE_")) {
-  console.error(
-    "ERROR: Please paste your real NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY into .env.local first."
-  );
-  process.exit(1);
-}
 
 function makeClient() {
   return createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -60,32 +48,23 @@ function assert(cond, label) {
 
 async function signUp(role, tag) {
   const client = makeClient();
-  const email = `khidmat_${tag}_${runId}@example.com`;
+  const email = `khidmat_bd_${tag}_${runId}@example.com`;
   const { data, error } = await client.auth.signUp({
     email,
     password,
-    options: {
-      data: {
-        role,
-        full_name: `Test ${tag}`,
-        phone: "0300-0000000",
-      },
-    },
+    options: { data: { role, full_name: `Test ${tag}`, phone: "0300-0000000" } },
   });
-  if (error) throw new Error(`Signup (${tag}) failed: ${error.message}`);
-  if (!data.session) {
-    throw new Error(
-      "No session returned on signup. Turn OFF 'Confirm email' in Supabase Auth settings!"
-    );
+  if (error || !data.session) {
+    throw new Error(`Signup (${tag}) failed: ${error?.message ?? "no session"}`);
   }
-  return { client, user: data.user, email };
+  return { client, user: data.user };
 }
 
 async function main() {
-  console.log("Running Khidmat Section 11 privacy & RLS verification...\n");
+  console.log("Running Khidmat Blood Donation RLS & privacy verification...\n");
 
-  // 1. Forged coordinator signup must become donor
-  const forged = await signUp("coordinator", "forged");
+  // 1. Forged blood_bank signup must become donor
+  const forged = await signUp("blood_bank", "forged");
   const { data: forgedProfile } = await forged.client
     .from("profiles")
     .select("role")
@@ -93,120 +72,73 @@ async function main() {
     .single();
   assert(
     forgedProfile?.role === "donor",
-    "Forged coordinator signup creates a donor"
+    "Forged blood_bank signup creates a donor"
   );
 
-  // 2. Family 1 creates a request; Family 2 sees 0 rows
-  const fam1 = await signUp("family", "fam1");
-  const fam2 = await signUp("family", "fam2");
+  // 2. Requester submits a request (awaiting_review) — not visible to public or donors
+  const req1 = await signUp("requester", "req1");
+  const donor1 = await signUp("donor", "donor1");
 
-  const { error: reqErr } = await fam1.client.from("requests").insert({
-    kind: "food",
-    household_size: 4,
-    area: "Nazimabad",
-    address: "Secret Family 1 Address",
-    urgency: "urgent",
-    note: "Private note",
-  });
-  assert(!reqErr, "Family 1 can insert a food request");
-
-  const { data: fam2Reqs } = await fam2.client.from("requests").select("*");
+  const { data: newReq, error: insertErr } = await req1.client
+    .from("blood_requests")
+    .insert({
+      hospital_id: "seaview",
+      blood_group: "O-",
+      component: "Red cells",
+      units: 2,
+      needed_by: "Today",
+    })
+    .select("id, status")
+    .single();
   assert(
-    Array.isArray(fam2Reqs) && fam2Reqs.length === 0,
-    "Second family sees none of first family's requests"
+    !insertErr && newReq?.status === "awaiting_review",
+    "Requester submits request with awaiting_review status"
   );
 
-  // 3. Donor and Volunteer see 0 rows from requests
-  const donor = await signUp("donor", "donor1");
-  const vol1 = await signUp("volunteer", "vol1");
-  const vol2 = await signUp("volunteer", "vol2");
-
-  const { data: donorReqs } = await donor.client.from("requests").select("*");
-  const { data: volReqs } = await vol1.client.from("requests").select("*");
+  const { data: donorSeesUnpublished } = await donor1.client
+    .from("blood_requests")
+    .select("id")
+    .eq("id", newReq.id);
   assert(
-    Array.isArray(donorReqs) && donorReqs.length === 0,
-    "Donor gets 0 rows from requests"
-  );
-  assert(
-    Array.isArray(volReqs) && volReqs.length === 0,
-    "Volunteer gets 0 rows from requests"
+    Array.isArray(donorSeesUnpublished) && donorSeesUnpublished.length === 0,
+    "Donor cannot see unpublished awaiting_review requests"
   );
 
-  // 4. Past pickup time is rejected
-  const pastIso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { error: pastErr } = await donor.client.rpc("post_donation", {
-    p_title: "Expired Meal",
-    p_servings: 5,
-    p_area: "Nazimabad",
-    p_pickup_by: pastIso,
-    p_address: "Donor Address",
-    p_phone: "0300-1111111",
+  // 3. Non-staff cannot call review_blood_request
+  const { error: staffErr } = await donor1.client.rpc("review_blood_request", {
+    p_request_id: newReq.id,
+    p_action: "publish",
   });
   assert(
-    Boolean(pastErr && pastErr.message.toLowerCase().includes("past")),
-    "Past pickup time is rejected"
+    Boolean(staffErr),
+    "Non-staff cannot publish blood requests via RPC"
   );
 
-  // 5. Donor posts a valid donation
-  const futureIso = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
-  const { data: donationId, error: postErr } = await donor.client.rpc(
-    "post_donation",
-    {
-      p_title: "Biryani Trays",
-      p_servings: 12,
-      p_area: "Nazimabad",
-      p_pickup_by: futureIso,
-      p_address: "Donor Private Address",
-      p_phone: "0300-2222222",
-    }
-  );
-  assert(!postErr && Boolean(donationId), "Donor posts valid food donation");
+  // 4. Donor offers a visit on a published request; requester cannot read donor_offers
+  const { data: pubReqs } = await donor1.client
+    .from("blood_requests")
+    .select("id")
+    .eq("status", "published")
+    .limit(1);
+  const pubId = pubReqs?.[0]?.id;
+  assert(Boolean(pubId), "Published requests are visible to donors");
 
-  // 6. Volunteer sees no drop-off or private pickup address before claiming
-  const { data: preDrop } = await vol1.client.rpc("get_dropoff", {
-    p_donation: donationId,
-  });
-  const { data: prePriv } = await vol1.client
-    .from("donation_private")
-    .select("*")
-    .eq("donation_id", donationId);
+  const { data: offer, error: offerErr } = await donor1.client
+    .from("donor_offers")
+    .insert({ request_id: pubId, visit_time: "Today, 4:00 PM" })
+    .select("id, status")
+    .single();
   assert(
-    Array.isArray(preDrop) && preDrop.length === 0,
-    "Volunteer sees no drop-off address before claiming"
-  );
-  assert(
-    Array.isArray(prePriv) && prePriv.length === 0,
-    "Volunteer sees no pickup address before claiming"
+    !offerErr && offer?.status === "pending_confirmation",
+    "Donor can offer a visit on a published request"
   );
 
-  // 7. Two volunteers click Claim concurrently: only one succeeds
-  const [c1, c2] = await Promise.all([
-    vol1.client.rpc("claim_donation", { p_id: donationId }),
-    vol2.client.rpc("claim_donation", { p_id: donationId }),
-  ]);
-  const successes = [c1, c2].filter((r) => !r.error).length;
-  const failures = [c1, c2].filter((r) => Boolean(r.error)).length;
+  const { data: reqSeesOffers } = await req1.client
+    .from("donor_offers")
+    .select("*");
   assert(
-    successes === 1 && failures === 1,
-    "Two volunteers click Claim concurrently: exactly one succeeds"
-  );
-
-  // 8. Losing volunteer cannot see winner's private pickup or drop-off details
-  const loser = c1.error ? vol1 : vol2;
-  const { data: loserPriv } = await loser.client
-    .from("donation_private")
-    .select("*")
-    .eq("donation_id", donationId);
-  const { data: loserDrop } = await loser.client.rpc("get_dropoff", {
-    p_donation: donationId,
-  });
-  assert(
-    Array.isArray(loserPriv) && loserPriv.length === 0,
-    "Other volunteer cannot see another volunteer's pickup address"
-  );
-  assert(
-    Array.isArray(loserDrop) && loserDrop.length === 0,
-    "Other volunteer cannot see another volunteer's drop-off address"
+    Array.isArray(reqSeesOffers) && reqSeesOffers.length === 0,
+    "Requester gets 0 rows from donor_offers (donor identity stays private)"
   );
 
   console.log(`\nDone: ${passed} passed, ${failed} failed.`);
@@ -214,6 +146,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("\nVerification error:", err.message);
+  console.error("Verification error:", err.message);
   process.exit(1);
 });

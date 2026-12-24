@@ -1,14 +1,59 @@
-export type AppRole = "donor" | "volunteer" | "family" | "coordinator";
+export type AppRole = "donor" | "requester" | "blood_bank";
 
-export type RequestKind = "food" | "medical";
-export type RequestUrgency = "normal" | "urgent";
-export type RequestStatus = "open" | "matched" | "fulfilled" | "closed";
-export type DonationStatus = "available" | "claimed" | "picked_up" | "delivered";
+export const BLOOD_GROUPS = [
+  "A+",
+  "A-",
+  "B+",
+  "B-",
+  "O+",
+  "O-",
+  "AB+",
+  "AB-",
+] as const;
+export type BloodGroup = (typeof BLOOD_GROUPS)[number];
 
-export interface Area {
+export const COMPONENTS = [
+  "Red cells",
+  "Platelets",
+  "Plasma",
+  "Whole blood",
+] as const;
+export type BloodComponent = (typeof COMPONENTS)[number];
+
+export const NEEDED_BY_OPTIONS = [
+  "Today",
+  "Tomorrow",
+  "Within 3 days",
+] as const;
+export type NeededBy = (typeof NEEDED_BY_OPTIONS)[number];
+
+export const VISIT_TIME_OPTIONS = [
+  "Today, 4:00 PM",
+  "Today, 6:00 PM",
+  "Tomorrow, 10:00 AM",
+  "Tomorrow, 2:00 PM",
+  "Tomorrow, 4:00 PM",
+] as const;
+
+export type BloodRequestStatus =
+  | "awaiting_review"
+  | "published"
+  | "returned"
+  | "closed";
+
+export type DonorOfferStatus =
+  | "pending_confirmation"
+  | "confirmed"
+  | "reschedule_requested"
+  | "completed";
+
+export interface Hospital {
+  id: string;
   name: string;
+  area: string;
   lat: number;
   lng: number;
+  check_in_desk: string;
 }
 
 export interface Profile {
@@ -18,80 +63,48 @@ export interface Profile {
   phone: string;
 }
 
-export interface HelpRequest {
+export interface BloodRequest {
   id: string;
-  family_id: string;
-  kind: RequestKind;
-  household_size: number;
-  area: string;
-  address: string;
-  note: string | null;
-  urgency: RequestUrgency;
-  status: RequestStatus;
+  code: string;
+  requester_id: string | null;
+  hospital_id: string;
+  blood_group: BloodGroup;
+  component: BloodComponent;
+  units: number;
+  needed_by: NeededBy;
+  status: BloodRequestStatus;
   created_at: string;
-  profiles?: {
-    full_name: string;
-    phone: string;
-  } | null;
+  hospitals?: Hospital | null;
 }
 
-export interface DonationPrivate {
-  donation_id: string;
-  pickup_address: string;
-  contact_phone: string;
-}
-
-export interface Donation {
+export interface DonorOffer {
   id: string;
+  request_id: string;
   donor_id: string;
-  title: string;
-  servings: number;
-  area: string;
-  pickup_by: string;
-  status: DonationStatus;
-  volunteer_id: string | null;
-  request_id: string | null;
+  visit_time: string;
+  status: DonorOfferStatus;
   created_at: string;
-  donation_private?: DonationPrivate | DonationPrivate[] | null;
+  blood_requests?: BloodRequest | null;
 }
 
-export interface DropoffDetails {
-  address: string;
-  phone: string;
-  household_size: number;
-}
-
-export interface MatchSuggestion {
-  requestId: string;
-  area: string;
-  distanceKm: number;
-  householdSize: number;
-  urgency: RequestUrgency;
-  reason: string;
-  isFallback: boolean;
+export interface RequestProgress {
+  has_offer: boolean;
+  has_confirmed_visit: boolean;
+  has_completed_donation: boolean;
 }
 
 export const ROLE_ROUTES: Record<AppRole, string> = {
   donor: "/donate",
-  volunteer: "/volunteer",
-  family: "/help",
-  coordinator: "/coordinator",
+  requester: "/requests",
+  blood_bank: "/blood-bank",
 };
 
 export const ROLE_LABELS: Record<AppRole, string> = {
   donor: "Donor",
-  volunteer: "Volunteer",
-  family: "Family",
-  coordinator: "Coordinator",
+  requester: "Requester",
+  blood_bank: "Blood bank staff",
 };
 
-export function formatDateTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString("en-PK", {
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+export function formatBloodGroup(bg: string): string {
+  return bg.replace("-", "\u2212");
 }

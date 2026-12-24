@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Playfair_Display } from "next/font/google";
+import { Inter } from "next/font/google";
 import { ToastProvider } from "@/components/ToastProvider";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -11,23 +11,16 @@ const inter = Inter({
   display: "swap",
 });
 
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  variable: "--font-serif",
-  style: ["normal", "italic"],
-  display: "swap",
-});
-
 export const metadata: Metadata = {
-  title: "Khidmat — Share a Meal, Feed a Neighbour",
+  title: "Khidmat — Blood Donation in Karachi",
   description:
-    "Khidmat connects people with extra food to families nearby in Karachi — privately, safely, and 100% free.",
+    "Hospital-verified blood requests and private donor visit scheduling in Karachi.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0B5D4B",
+  themeColor: "#A81632",
 };
 
 export default function RootLayout({
@@ -36,8 +29,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${playfair.variable}`}>
-      <body className="min-h-screen flex flex-col bg-[#FBF9F4] text-[#0B3D32] antialiased selection:bg-[#0B5D4B] selection:text-white">
+    <html lang="en" className={inter.variable}>
+      <body className="min-h-screen flex flex-col bg-[#FFFFFF] md:bg-[#F1F5F9] text-[#132238] antialiased selection:bg-[#A81632] selection:text-white">
         <ToastProvider />
         <Navbar />
         <div className="flex-1 flex flex-col">{children}</div>
