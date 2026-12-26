@@ -47,6 +47,19 @@ export type DonorOfferStatus =
   | "reschedule_requested"
   | "completed";
 
+export type HospitalVerificationStatus =
+  | "verified_partner"
+  | "pilot"
+  | "pending";
+
+export type ClinicalUrgency = "routine" | "urgent" | "critical";
+
+export type VerificationLevel =
+  | "unverified"
+  | "phone_verified"
+  | "cnic_verified"
+  | "staff_verified";
+
 export interface Hospital {
   id: string;
   name: string;
@@ -54,6 +67,12 @@ export interface Hospital {
   lat: number;
   lng: number;
   check_in_desk: string;
+  verification_status?: HospitalVerificationStatus;
+  accreditation_body?: string;
+  license_number?: string;
+  blood_bank_phone?: string;
+  operating_hours?: string;
+  verified_at?: string | null;
 }
 
 export interface Profile {
@@ -61,6 +80,18 @@ export interface Profile {
   role: AppRole;
   full_name: string;
   phone: string;
+  verification_level?: VerificationLevel;
+  phone_verified_at?: string | null;
+  cnic_last4?: string;
+  verified_at?: string | null;
+  sms_opt_in?: boolean;
+  push_opt_in?: boolean;
+}
+
+export interface MedicalReviewChecklist {
+  indication_verified?: boolean;
+  component_appropriate?: boolean;
+  crossmatch_confirmed?: boolean;
 }
 
 export interface BloodRequest {
@@ -73,6 +104,12 @@ export interface BloodRequest {
   units: number;
   needed_by: NeededBy;
   status: BloodRequestStatus;
+  clinical_urgency?: ClinicalUrgency;
+  crossmatch_required?: boolean;
+  medical_review_notes?: string;
+  medical_reviewer_id?: string | null;
+  reviewed_at?: string | null;
+  review_checklist?: MedicalReviewChecklist | null;
   created_at: string;
   hospitals?: Hospital | null;
 }
@@ -82,9 +119,47 @@ export interface DonorOffer {
   request_id: string;
   donor_id: string;
   visit_time: string;
+  visit_at?: string | null;
   status: DonorOfferStatus;
+  screening_passed?: boolean;
+  screening_completed_at?: string | null;
   created_at: string;
   blood_requests?: BloodRequest | null;
+}
+
+export interface BloodInventoryItem {
+  id: string;
+  hospital_id: string;
+  blood_group: BloodGroup;
+  component: BloodComponent;
+  units_available: number;
+  min_threshold: number;
+  source: "manual" | "api_sync" | "donation_recorded";
+  updated_at: string;
+  hospitals?: Pick<Hospital, "id" | "name" | "area" | "verification_status"> | null;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actor_id: string | null;
+  actor_role: string;
+  action: string;
+  target_table: string;
+  target_id: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface NotificationLog {
+  id: string;
+  user_id: string;
+  channel: "in_app" | "push" | "sms";
+  event_type: string;
+  title: string;
+  body: string;
+  delivery_status: "queued" | "delivered" | "simulated_sandbox" | "failed";
+  read_at: string | null;
+  created_at: string;
 }
 
 export interface RequestProgress {
@@ -103,6 +178,13 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   donor: "Donor",
   requester: "Requester",
   blood_bank: "Blood bank staff",
+};
+
+export const VERIFICATION_LABELS: Record<VerificationLevel, string> = {
+  unverified: "Unverified",
+  phone_verified: "Phone verified",
+  cnic_verified: "CNIC verified",
+  staff_verified: "Hospital verified",
 };
 
 export function formatBloodGroup(bg: string): string {

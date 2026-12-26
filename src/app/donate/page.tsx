@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  BadgeCheck,
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -36,6 +37,7 @@ import {
   haversineKm,
   KARACHI_AREAS,
 } from "@/lib/blood";
+import { DONOR_SCREENING_QUESTIONS } from "@/lib/security";
 import { getSupabaseBrowser } from "@/lib/supabase";
 import {
   BLOOD_GROUPS,
@@ -79,6 +81,7 @@ function DonateContent() {
   const [selectedOffer, setSelectedOffer] = useState<DonorOffer | null>(null);
   const [selectedSlotIso, setSelectedSlotIso] = useState<string>("");
   const [rescheduleSlotIso, setRescheduleSlotIso] = useState<string>("");
+  const [screeningChecks, setScreeningChecks] = useState<Record<string, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -88,7 +91,7 @@ function DonateContent() {
       const { data: reqData } = await supabase
         .from("blood_requests")
         .select(
-          "id, code, requester_id, hospital_id, blood_group, component, units, needed_by, status, created_at, hospitals(id, name, area, lat, lng, check_in_desk)"
+          "id, code, requester_id, hospital_id, blood_group, component, units, needed_by, status, clinical_urgency, crossmatch_required, reviewed_at, created_at, hospitals(id, name, area, lat, lng, check_in_desk, verification_status, accreditation_body, license_number, operating_hours)"
         )
         .eq("status", "published")
         .order("created_at", { ascending: false });
@@ -105,7 +108,7 @@ function DonateContent() {
         const { data: offerData } = await supabase
           .from("donor_offers")
           .select(
-            "id, request_id, donor_id, visit_time, status, created_at, blood_requests(id, code, hospital_id, blood_group, component, units, needed_by, status, hospitals(id, name, area, lat, lng, check_in_desk))"
+            "id, request_id, donor_id, visit_time, status, screening_passed, created_at, blood_requests(id, code, hospital_id, blood_group, component, units, needed_by, status, hospitals(id, name, area, lat, lng, check_in_desk, verification_status, operating_hours))"
           )
           .eq("donor_id", uid)
           .order("created_at", { ascending: false });
@@ -268,6 +271,16 @@ function DonateContent() {
       return;
     }
 
+    const allScreened = DONOR_SCREENING_QUESTIONS.every(
+      (q) => screeningChecks[q.id] === true
+    );
+    if (!allScreened) {
+      setError(
+        "Please confirm all 5 pre-donation medical self-screening items before booking."
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
       const supabase = getSupabaseBrowser();
@@ -277,12 +290,14 @@ function DonateContent() {
           p_request_id: selectedRequest.id,
           p_visit_time: chosenSlot.label,
           p_visit_at: chosenSlot.iso,
+          p_screening_passed: allScreened,
         }
       );
 
       if (rpcErr) throw rpcErr;
 
       toast.success("Visit offer sent to blood bank");
+      setScreeningChecks({});
       await loadData(userId);
       setSelectedRequest(null);
       setActiveTab("visits");
@@ -522,6 +537,32 @@ function DonateContent() {
               value={selectedRequest.units}
             />
             <KeyValueRow label="Needed" value={selectedRequest.needed_by} />
+            {selectedRequest.hospitals?.verification_status ===
+              "verified_partner" && (
+              <KeyValueRow
+                label="Hospital partnership"
+                value={
+                  <span className="inline-flex items-center gap-1 text-[#15803D]">
+                    <BadgeCheck className="h-3.5 w-3.5" />
+                    <span>
+                      Verified ({selectedRequest.hospitals.accreditation_body ?? "SBTA"})
+                    </span>
+                  </span>
+                }
+              />
+            )}
+            {selectedRequest.hospitals?.license_number && (
+              <KeyValueRow
+                label="Registration"
+                value={selectedRequest.hospitals.license_number}
+              />
+            )}
+            {selectedRequest.hospitals?.operating_hours && (
+              <KeyValueRow
+                label="Blood bank hours"
+                value={selectedRequest.hospitals.operating_hours}
+              />
+            )}
           </div>
 
           <form onSubmit={handleSendOffer} className="space-y-4">
@@ -547,8 +588,48 @@ function DonateContent() {
               </Select>
             </FormField>
 
+            {/* Pre-Donation Medical Self-Screening */}
+            <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-[#132238]">
+                  Pre-donation medical self-screening
+                </p>
+                <span className="text-[11px] font-semibold text-[#64748B]">
+                  {
+                    DONOR_SCREENING_QUESTIONS.filter(
+                      (q) => screeningChecks[q.id]
+                    ).length
+                  }
+                  /{DONOR_SCREENING_QUESTIONS.length}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {DONOR_SCREENING_QUESTIONS.map((q) => (
+                  <label
+                    key={q.id}
+                    className="flex items-start gap-2.5 cursor-pointer text-[12px] leading-snug text-[#334155]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(screeningChecks[q.id])}
+                      onChange={(e) =>
+                        setScreeningChecks((prev) => ({
+                          ...prev,
+                          [q.id]: e.target.checked,
+                        }))
+                      }
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#CBD5E1] accent-[#A81632]"
+                    />
+                    <span>{q.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
             <SafetyBox>
               Wait for the blood bank to confirm your visit before travelling.
+              Licensed medical staff always perform final hemoglobin and
+              serology screening in person.
             </SafetyBox>
 
             {error && <AlertBox variant="error">{error}</AlertBox>}
